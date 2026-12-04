@@ -2,11 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --prefix caixa-back && npm ci --prefix caixa-front",
-  "buildCommand": "npm run build --prefix caixa-front",
+  "buildCommand": "npm run build --prefix caixa-back && npm run build --prefix caixa-front",
   "outputDirectory": "caixa-front/dist",
   "regions": ["gru1"],
   "functions": {
-    "api/index.js": {
+    "api/index.ts": {
       "maxDuration": 30,
       "includeFiles": "caixa-back/node_modules/.prisma/client/**"
     }

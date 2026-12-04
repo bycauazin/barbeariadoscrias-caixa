@@ -15,8 +15,8 @@ Validação e normalização da entrada de cada rota.
 
 ## 3. Convenções
 
-- `src/forms/{recurso}/{Ação}.js` (`shop/Update.js`, `auth/Register.js`).
-- `shared/schemas.js`: campos reutilizados (centavos, data civil, ícone, e-mail, senha, nome da barbearia, token de convite).
-- `shared/ById.js`: rotas que só recebem `:id`.
-- `index.js` agrega tudo com imports explícitos (sem auto-import pelo disco).
+- `src/forms/{recurso}/{Ação}.js` (`shop/Update.ts`, `auth/Register.ts`).
+- `shared/schemas.ts`: campos reutilizados (centavos, data civil, ícone, e-mail, senha, nome da barbearia, token de convite).
+- `shared/ById.ts`: rotas que só recebem `:id`.
+- `index.ts` agrega tudo com imports explícitos (sem auto-import pelo disco).
 - Dinheiro chega sempre em **centavos inteiros**; datas como `AAAA-MM-DD`; meses como `AAAA-MM`.

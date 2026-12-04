@@ -17,6 +17,6 @@ Apenas handlers HTTP: traduzem Request → Service → Response. Controllers sã
 
 ## 3. Convenções
 
-- Arquivo `XyzController.js`, classe que estende `BaseController` e exporta uma instância (`export default new XyzController()`).
+- Arquivo `XyzController.ts`, classe que estende `BaseController` e exporta uma instância (`export default new XyzController()`).
 - Getter `routes` com os caminhos usados pelo arquivo de rota.
 - Cada método retorna o handler: `list() { return async (req, res) => { ... } }`.

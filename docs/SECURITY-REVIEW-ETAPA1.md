@@ -7,10 +7,10 @@ Data: 2026-11-29 · Revisor: Claude (skill differential-review) · Confiança: m
 O repositório ainda não tem commits, então a revisão cobriu o código da etapa inteiro, comparado com a base de onde veio
 (o Cacau). O foco foi o vazamento de dados entre sócios e entre barbearias e a entrada na plataforma.
 
-Lido por completo: `app.js`, `middlewares/` (auth, shop, history, csrf), todas as rotas, `ScopedDao`, `ShopDao`,
-`ShopInviteDao`, `ShopMemberDao`, `HistoryDao`, `UserDataDao`, `SessionDao`, `AuthTokenService`, `secrets.js`,
-`ShopService`, `HistoryService`, `shared/history.js`, `AdminService`, `AuthService`, `UserService`, `DemoService`,
-`AccountSecurityService`, `BaseController`, formulários de cadastro, barbearia e histórico. Front: só `ShopSettings.jsx`.
+Lido por completo: `app.ts`, `middlewares/` (auth, shop, history, csrf), todas as rotas, `ScopedDao`, `ShopDao`,
+`ShopInviteDao`, `ShopMemberDao`, `HistoryDao`, `UserDataDao`, `SessionDao`, `AuthTokenService`, `secrets.ts`,
+`ShopService`, `HistoryService`, `shared/history.ts`, `AdminService`, `AuthService`, `UserService`, `DemoService`,
+`AccountSecurityService`, `BaseController`, formulários de cadastro, barbearia e histórico. Front: só `ShopSettings.tsx`.
 
 Não revisado a fundo: `TwoFactorService`/`TotpService`/`PasswordService` (vieram do Cacau sem mudanças de regra e já
 passaram pelo semgrep), templates de e-mail, front fora da tela de convite.
@@ -35,13 +35,13 @@ passaram pelo semgrep), templates de e-mail, front fora da tela de convite.
    erro sobe. A partir daí todo `POST /auth/demo` responde 500: a demonstração para de abrir para todo mundo.
 
 Correção, em camadas:
-- `routes/shop.js`: `blockDemo` em `POST /shop/invite` (403).
+- `routes/shop.ts`: `blockDemo` em `POST /shop/invite` (403).
 - `ShopService.isOpen`: convite criado por conta de demonstração é inválido no preview, no cadastro e no `join`
   (`ShopInviteDao.findById` passa a trazer `createdBy.demoExpiresAt`).
 - `UserService.pruneDemos`: uma barbearia que não pode ser apagada só é registrada no log e não impede as outras nem a nova demo.
 - Front: na demonstração, o cartão "Convidar sócio" explica que não dá para convidar em vez de mostrar o botão.
 
-Testes: `demo.test.js`, "never makes a real invite…" e "a demo shop that cannot be removed…".
+Testes: `demo.test.ts`, "never makes a real invite…" e "a demo shop that cannot be removed…".
 
 ### 2. Convite usado que traz de volta quem saiu (Média, latente, corrigido)
 
@@ -55,7 +55,7 @@ confirmado. Correção:
 - `verifyEmail` só faz a entrada na primeira confirmação.
 - `joinClaimed` só vale para quem nunca foi sócio de nenhuma barbearia (`ShopMemberDao.hasAny`).
 
-Teste: `shop.test.js`, "an invite already turned into a membership never brings back a partner who left".
+Teste: `shop.test.ts`, "an invite already turned into a membership never brings back a partner who left".
 
 ### 3. Cancelar convite depois de um cadastro reservá-lo (Baixa, aceito)
 
@@ -84,7 +84,7 @@ não carrega números individuais de outro sócio; se carregar, exportar só o `
 - **Admin:** rotas devolvem 404 para quem não é admin; listagens sem valores e sem demos; não exclui a si mesmo nem outro admin.
 - **Sessões:** revogar sessão filtra por `userId`; 2FA com passo TOTP que não se repete; ticket de 2FA consumido uma vez.
 - **CSRF:** Origin obrigatório em métodos que mudam dados, só JSON no corpo, cookie SameSite=Lax.
-- **Mapa de rotas:** `routes.test.js` obriga cada rota a declarar o nível de acesso e cada rota de barbearia a ter caso de isolamento.
+- **Mapa de rotas:** `routes.test.ts` obriga cada rota a declarar o nível de acesso e cada rota de barbearia a ter caso de isolamento.
 
 ## Testes
 

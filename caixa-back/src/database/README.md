@@ -6,8 +6,8 @@ Conexão com o PostgreSQL via Prisma.
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `prisma.js` | Prisma Client (driver adapter `pg`) |
-| `transaction.js` | `withTransaction(fn)`: tudo dentro de `fn(tx)` grava junto ou nada grava |
+| `prisma.ts` | Prisma Client (driver adapter `pg`) |
+| `transaction.ts` | `withTransaction(fn)`: tudo dentro de `fn(tx)` grava junto ou nada grava |
 
 O schema e as migrations ficam em `prisma/` na raiz do caixa-back (convenção do Prisma).
 

@@ -6,8 +6,8 @@ Funções **puras** e reutilizáveis: mesma entrada → mesma saída, sem I/O, s
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `moneyUtils.js` | centavos: formatar, interpretar texto, dividir parcelas sem perder centavos |
-| `dateUtils.js` | datas civis e meses (`AAAA-MM`), "hoje" em America/Sao_Paulo, somar meses sem "somar 30 dias" |
+| `moneyUtils.ts` | centavos: formatar, interpretar texto, dividir parcelas sem perder centavos |
+| `dateUtils.ts` | datas civis e meses (`AAAA-MM`), "hoje" em America/Sao_Paulo, somar meses sem "somar 30 dias" |
 
 ## 2. Contrato
 

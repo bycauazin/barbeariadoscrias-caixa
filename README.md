@@ -5,8 +5,8 @@ e as contas da barbearia (aluguel, lâminas, luz) se dividem entre os sócios co
 
 ```
 barbeariadoscrias-caixa/
-├── caixa-back/    API — Node.js + Express + PostgreSQL (Prisma)
-├── caixa-front/   Interface — React + Vite + Tailwind
+├── caixa-back/    API — Node.js + Express + PostgreSQL (Prisma), em TypeScript
+├── caixa-front/   Interface — React + Vite + Tailwind, em TypeScript
 ├── api/           o Express do caixa-back como função da Vercel
 ├── docs/          arquitetura e regras de negócio
 └── PROMPT.md      escopo completo e etapas
@@ -20,7 +20,7 @@ barbeariadoscrias-caixa/
 ## Publicar (Vercel + Neon)
 
 Site e API ficam num projeto próprio da Vercel, no mesmo endereço (`vercel.json`): o `caixa-front` é o site e
-`api/index.js` roda o `caixa-back` como função em `/api/*`, na região `gru1` (São Paulo). O banco é um PostgreSQL
+`api/index.ts` roda o `caixa-back` como função em `/api/*`, na região `gru1` (São Paulo). O banco é um PostgreSQL
 próprio no Neon. As variáveis ficam no painel da Vercel, nunca em arquivo:
 
 | Variável | Valor |

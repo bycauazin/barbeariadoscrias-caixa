@@ -1,0 +1,85 @@
+/**
+ * What caixa-back answers, derived from the services that produce it
+ * (`import type` only: nothing from the back end goes into the bundle).
+ * A field renamed in a service breaks `npm run typecheck` here and in the
+ * screens that read it, instead of showing `undefined` on the phone.
+ *
+ * `Json<T>` is the value after JSON.stringify/parse: a Date becomes its ISO
+ * string, everything else keeps its shape.
+ */
+import type AccountSecurityService from "@api/services/AccountSecurityService.ts";
+import type AdminService from "@api/services/AdminService.ts";
+import type AppointmentService from "@api/services/AppointmentService.ts";
+import type AuthService from "@api/services/AuthService.ts";
+import type ClientService from "@api/services/ClientService.ts";
+import type HistoryService from "@api/services/HistoryService.ts";
+import type ServiceService from "@api/services/ServiceService.ts";
+import type ShopService from "@api/services/ShopService.ts";
+import type { AppointmentRequest as AppointmentRequestOf } from "@api/forms/appointment/Save.ts";
+import type { PAYMENT_METHODS } from "@api/shared/constants.ts";
+import type ShopUpdate from "@api/forms/shop/Update.ts";
+import type { FormInput } from "@api/forms/BaseForm.ts";
+
+/** "PIX" | "CASH" | "DEBIT" | "CREDIT" (the database enum, as the API lists it). */
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export type Json<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? Json<U>[]
+    : T extends readonly (infer U)[]
+      ? readonly Json<U>[]
+      : T extends object
+        ? { [K in keyof T]: Json<T[K]> }
+        : T;
+
+/** The JSON answer of a service method. */
+type Out<F extends (...args: never[]) => unknown> = Json<Awaited<ReturnType<F>>>;
+
+/** `{ meta: { success: true }, data }`: every answer that is not 204. */
+export type Envelope<T> = { meta: { success: true } & Record<string, unknown>; data: T };
+
+// ───────────── Auth and profile ─────────────
+export type PublicUser = Out<typeof AuthService.publicUser>;
+export type UserShop = NonNullable<PublicUser["shop"]>;
+export type AuthOptions = Out<typeof AuthService.options>;
+export type LoginAnswer = { user: PublicUser } | { twoFactorRequired: true; ticket: string };
+export type RegisterAnswer = Out<typeof AuthService.register>;
+export type VerifyEmailAnswer = Out<typeof AuthService.verifyEmail>;
+export type EmailChangeAnswer = Out<typeof AuthService.requestEmailChange>;
+export type PasswordChangeAnswer = Out<typeof AuthService.changePassword>;
+
+// ───────────── Security ─────────────
+export type SessionList = Out<typeof AccountSecurityService.listSessions>;
+export type TwoFactorStatus = Out<typeof AccountSecurityService.twoFactorStatus>;
+export type TwoFactorSetup = Out<typeof AccountSecurityService.startTwoFactor>;
+export type TwoFactorEnabled = Out<typeof AccountSecurityService.enableTwoFactor>;
+export type RecoveryCodes = Out<typeof AccountSecurityService.regenerateRecoveryCodes>;
+export type RevokedSessions = Out<typeof AccountSecurityService.revokeOtherSessions>;
+
+// ───────────── Platform admin ─────────────
+export type AdminUsers = Out<typeof AdminService.listUsers>;
+export type AdminUser = AdminUsers[number];
+export type AdminShops = Out<typeof AdminService.listShops>;
+
+// ───────────── Shop and partners ─────────────
+export type ShopDetails = Out<typeof ShopService.get>;
+export type ShopInvite = Out<typeof ShopService.createInvite>;
+export type InvitePreview = Out<typeof ShopService.preview>;
+export type ShopJoined = { shop: Out<typeof ShopService.join> };
+export type ShopUpdateRequest = FormInput<typeof ShopUpdate>;
+
+// ───────────── Services and appointments ─────────────
+export type ServiceList = Out<typeof ServiceService.list>;
+export type ServiceItem = ServiceList[number];
+export type AppointmentDay = Out<typeof AppointmentService.listDay>;
+export type Appointment = Out<typeof AppointmentService.get>;
+export type TopServices = Out<typeof AppointmentService.topServices>;
+export type ClientList = Out<typeof ClientService.list>;
+/** What the "Lançar atendimento" sheet sends (the form's input, before the API's defaults). */
+export type AppointmentRequest = AppointmentRequestOf;
+
+// ───────────── History ─────────────
+export type HistoryList = Out<typeof HistoryService.list>;
+export type HistoryItem = HistoryList[number];
+export type UndoAnswer = Out<typeof HistoryService.undo>;

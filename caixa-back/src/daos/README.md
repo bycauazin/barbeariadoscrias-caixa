@@ -12,8 +12,8 @@ Camada de acesso a dados (Prisma). **Toda** leitura e escrita no banco passa por
 
 ## 3. Convenções
 
-- Arquivo `XyzDao.js`, exporta instância.
-- Dados individuais (atendimentos, clientes) estendem `IndividualDao` e dados da barbearia/compartilhados estendem `ShopDataDao` ([ScopedDao.js](ScopedDao.js)): sem escopo completo, lançam `MissingScopeError`. Testes: [scoped-dao.test.js](../../__tests__/integration/scoped-dao.test.js).
+- Arquivo `XyzDao.ts`, exporta instância.
+- Dados individuais (atendimentos, clientes) estendem `IndividualDao` e dados da barbearia/compartilhados estendem `ShopDataDao` ([ScopedDao.ts](ScopedDao.ts)): sem escopo completo, lançam `MissingScopeError`. Testes: [scoped-dao.test.ts](../../__tests__/integration/scoped-dao.test.ts).
 - `BaseDao` é para tabelas só da conta (auditoria). `UserDao`, `SessionDao` e `LoginAttemptDao` não estendem nenhuma base.
 
 | DAO | Tabela |

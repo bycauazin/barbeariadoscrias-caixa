@@ -1,0 +1,31 @@
+{
+  // Type-check only (Vite builds): `npm run typecheck`.
+  // `@api/*` points at caixa-back's source, for `import type` only (the API's
+  // answers are typed from the services that produce them; see src/types/api.ts).
+  // verbatimModuleSyntax keeps a value import from it in the bundle, so a
+  // mistaken runtime import fails the build instead of shipping back-end code.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@api/*": ["../caixa-back/src/*"]
+    },
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "vite.config.ts", "pwa-assets.config.ts", "../caixa-back/src/types/express.d.ts"]
+}

@@ -1,16 +1,32 @@
 # caixa-back
 
-API REST da Barbearia dos Crias — Node.js 24, Express 5, Prisma 7, PostgreSQL. JavaScript (ES Modules).
+API REST da Barbearia dos Crias — Node.js 24, Express 5, Prisma 7, PostgreSQL. TypeScript (ES Modules).
 
 A estrutura segue o padrão em camadas do Desk-API: **routes → forms → controllers → services → daos**, com `utils`, `shared` e `middlewares` separados. Cada pasta tem um README com o contrato dela.
+
+## TypeScript e execução
+
+Código em TypeScript `strict` com `noUncheckedIndexedAccess` ([tsconfig.json](tsconfig.json)). Os imports entre
+arquivos usam a extensão `.ts`.
+
+- **Local, testes e scripts:** o Node 24 roda os `.ts` direto (type stripping), sem build. Por isso só vale sintaxe
+  que some ao tirar os tipos (`erasableSyntaxOnly`): nada de `enum`, `namespace` ou propriedade no construtor.
+- **Vercel:** `npm run build` (`tsc -p tsconfig.build.json`) gera `dist/` (JS + `.d.ts`, imports trocados para
+  `.js`), e a função [`../api/index.ts`](../api/README.md) importa `dist/src/app.js`. O `vercel.json` roda esse build
+  antes do do front. `dist/` não vai para o Git.
+- **Tipos:** os das tabelas vêm do Prisma (`src/database/types.ts`: `Row`, `Where`, `NewRow`, `Tx`); os das
+  entradas vêm dos forms (`Validated<typeof Form>`, `FormInput<typeof Form>`). `req.auth`, `req.scope` e
+  `req.validated` entram no Express por declaration merging em [src/types/express.d.ts](src/types/express.d.ts).
+  O front lê os tipos das respostas daqui (`import type`, ver [caixa-front/src/types](../caixa-front/src/types/README.md)).
+- `any` só com o motivo num comentário; o padrão é `unknown`.
 
 ## Fluxo de uma requisição
 
 ```
 PATCH /api/v1/shop
   │
-  ├─ app.js              noStore → apiRateLimit → csrfProtection → loadSession
-  ├─ routes/shopData.js  requireAuth → requireShopMember (req.scope) → forms.shop.Update.validate → ShopController.update()
+  ├─ app.ts              noStore → apiRateLimit → csrfProtection → loadSession
+  ├─ routes/shopData.ts  requireAuth → requireShopMember (req.scope) → forms.shop.Update.validate → ShopController.update()
   ├─ middlewares/        recordHistory guarda o antes/depois das linhas tocadas (Histórico da barbearia)
   ├─ forms/              valida params/body (Zod) → req.validated
   ├─ controllers/        lê req.validated e req.scope, chama 1 service, responde { meta: { success: true }, data }
@@ -24,18 +40,19 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 
 | Pasta | Responsabilidade |
 | --- | --- |
-| `server.js` | sobe o servidor (entrypoint) |
-| `src/app.js` | monta o Express (usado pelos testes sem `listen`) |
+| `server.ts` | sobe o servidor (entrypoint) |
+| `src/app.ts` | monta o Express (usado pelos testes sem `listen`) |
 | `src/config/` | variáveis de ambiente validadas e opções do cookie de sessão |
 | `src/routes/` | URL → auth → Form → Controller |
 | `src/forms/` | validação de entrada (`req.validated`) |
 | `src/controllers/` | handlers HTTP finos |
 | [`src/services/`](src/services/README.md) | regras de negócio, transações, e-mails, logger |
-| [`src/daos/`](src/daos/README.md) | todo acesso ao banco; `ScopedDao.js` é a base dos dados da barbearia |
+| [`src/daos/`](src/daos/README.md) | todo acesso ao banco; `ScopedDao.ts` é a base dos dados da barbearia |
 | `src/database/` | Prisma Client e `withTransaction` |
 | [`src/middlewares/`](src/middlewares/README.md) | sessão, `requireShopMember`, Histórico, limite de requisições, CSRF, cache, erros |
 | `src/utils/` | funções puras (dinheiro, datas) |
-| `src/shared/` | erros, constantes e captura do Histórico (`history.js`) |
+| `src/types/` | `express.d.ts`: `req.auth`, `req.scope`, `req.validated` |
+| `src/shared/` | erros, constantes e captura do Histórico (`history.ts`) |
 | `prisma/` | schema e migrations |
 | `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA |
 | [`__tests__/`](__tests__/README.md) | unitários e de integração (Vitest + Supertest) |
@@ -57,8 +74,11 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 
 | Comando | O que faz |
 | --- | --- |
-| `npm run dev` | servidor com reload (porta 3335) |
-| `npm start` | servidor (produção) |
+| `npm run dev` | servidor com reload (porta 3335), direto dos `.ts` |
+| `npm start` | servidor, direto dos `.ts` |
+| `npm run typecheck` | `tsc --noEmit`: src, scripts e testes |
+| `npm run build` | `dist/` para a Vercel (`tsconfig.build.json`) |
+| `npm run typecheck:api` | build + checagem de `../api/index.ts` |
 | `npm run db:migrate` | cria/aplica migrations e regenera o Prisma Client |
 | `npm run db:deploy` | aplica migrations pendentes (banco do `.env`) |
 | `npm run db:deploy:prod` | aplica migrations pendentes no banco de produção, lendo **só** `.env.production` (ignorado pelo Git) |

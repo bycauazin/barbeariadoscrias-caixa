@@ -16,7 +16,7 @@ barbeariadoscrias-caixa/
 - Nasceu da fundação do Cacau (`../finance-app`): mesma estrutura, segurança, Histórico e convenções. Tudo o que era
   finança pessoal saiu (contas, cartões, faturas, empréstimos, dívidas, livro-razão, desejos, metas). O Telegram
   volta na etapa 3, com um bot próprio.
-- Tudo em **JavaScript** (ES Modules). **Toda regra e todo cálculo ficam no backend** (`utils/` puros e testados).
+- Tudo em **TypeScript** (`strict`, ES Modules). **Toda regra e todo cálculo ficam no backend** (`utils/` puros e testados).
   O front formata e envia.
 - Desenvolvimento: Vite na porta **5175** encaminha `/api` para o Express na **3335** (o Cacau usa 5173/3333 e o
   Routine 5174/3334, para os três rodarem juntos). Front e API têm a mesma origem: o cookie de sessão funciona sem CORS.
@@ -28,8 +28,18 @@ Todo o projeto (API, testes, scripts e interface) passa para TypeScript em modo 
 `noUncheckedIndexedAccess`, de uma vez, antes das etapas 3 a 6. Os tipos vêm das fontes: o Prisma gera os das
 tabelas e os forms do Zod dão os das entradas (`z.infer`); `req.scope` e `req.validated` entram no Express por
 declaration merging; o `ScopedDao` recusa consulta sem escopo também nos tipos. `any` só com o motivo escrito.
-Como o código roda (type stripping do Node 24 ou build) segue o que funcionar na Vercel; ver a seção da
-conversão quando ela terminar.
+Conversão feita em 2026-12-04, sem mudar comportamento.
+
+**Como roda.** Local, testes e scripts: o Node 24 executa os `.ts` direto (type stripping), sem build. Na Vercel: o
+`buildCommand` roda `tsc -p tsconfig.build.json` no `caixa-back`, que gera `caixa-back/dist` (JS, imports `.ts`
+trocados para `.js`), e `api/index.ts` importa `dist/src/app.js`. Só o type stripping não bastou: o builder da
+Vercel (`@vercel/node`) compila cada `.ts` para `.js` mas mantém os imports apontando para `.ts`, e a função
+quebra com `ERR_MODULE_NOT_FOUND` (testado com o próprio builder: com `dist/`, `/api/health` responde 200).
+
+**Tipos compartilhados.** O front importa só tipos do back (`import type` pelo alias `@api/*`, em
+`caixa-front/src/types/api.ts`): a resposta de cada rota é o retorno do service que a produz (datas viram
+string). `verbatimModuleSyntax` faz um import de valor por engano quebrar o build, em vez de levar código do
+servidor para o navegador.
 
 ## Backend (`caixa-back`)
 
@@ -91,11 +101,11 @@ em três camadas: o banco recusa, o código filtra e os testes provam.
 
 ### Como o código garante
 
-1. **A barbearia vem só da sessão.** `requireShopMember` (`middlewares/shop.js`) busca o vínculo ativo do usuário
+1. **A barbearia vem só da sessão.** `requireShopMember` (`middlewares/shop.ts`) busca o vínculo ativo do usuário
    logado e monta `req.scope = { userId, shopId, timezone }`. Como cada usuário tem uma barbearia só, **nenhuma rota
    recebe id de barbearia** (`/shop`, `/shop/invite`, nunca `/shops/:id`). O `user_id` também nunca vem do corpo, da
    URL ou do bot.
-2. **DAOs fechados por padrão** (`daos/ScopedDao.js`): `IndividualDao` exige `{ shopId, userId }` e `ShopDataDao`
+2. **DAOs fechados por padrão** (`daos/ScopedDao.ts`): `IndividualDao` exige `{ shopId, userId }` e `ShopDataDao`
    exige `shopId`, e os dois colocam o escopo no próprio WHERE (por cima do que o chamador mandar). Escopo faltando
    lança `MissingScopeError` em vez de consultar sem filtro. `BaseController.scope(req)` lança se a rota esqueceu o
    middleware.
@@ -105,17 +115,17 @@ em três camadas: o banco recusa, o código filtra e os testes provam.
    demo ou mensagem de erro. Nada de ranking nem "a barbearia faturou X". As rotas de sócios devolvem só nome e data
    de entrada.
 5. **Testes que vigiam isso** (`caixa-back/__tests__/integration/`):
-   - `route-access.js` dá um nível a cada rota (`public`, `auth`, `admin`, `shop`, `individual`); `routes.test.js`
+   - `route-access.ts` dá um nível a cada rota (`public`, `auth`, `admin`, `shop`, `individual`); `routes.test.ts`
      percorre o roteador de verdade e falha se uma rota não tiver nível, se faltar o middleware do nível, ou se uma
-     rota `shop`/`individual` não tiver caso em `isolation-cases.js`.
-   - `isolation.test.js` roda cada caso na fixture `twoPartnersAndStranger()` (A e B sócios da barbearia 1, C sozinho
+     rota `shop`/`individual` não tiver caso em `isolation-cases.ts`.
+   - `isolation.test.ts` roda cada caso na fixture `twoPartnersAndStranger()` (A e B sócios da barbearia 1, C sozinho
      na barbearia 2, D sem barbearia) e testa as regras do banco (segunda barbearia ativa é recusada).
    - Histórico, exportação LGPD e demonstração têm testes próprios de isolamento. O bot ganha os dele na etapa 3.
 
 ## Histórico e desfazer
 
 - Mesmo mecanismo do Cacau: durante uma requisição que altera dados, cada escrita feita por um DAO guarda a linha
-  antes e depois (`shared/history.js`, `AsyncLocalStorage`); no fim, vira um `history_action` com um resumo em
+  antes e depois (`shared/history.ts`, `AsyncLocalStorage`); no fim, vira um `history_action` com um resumo em
   português. Desfazer reverte a ação inteira numa transação.
 - **Dois escopos, nunca misturados numa ação** (`TRACKED_MODELS` mapeia cada tabela ao seu escopo; misturar lança
   `MixedHistoryScopeError` antes de gravar e a requisição falha):
@@ -180,7 +190,7 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
   (`--field`).
 - Vermelho e verde têm a mesma luminosidade: dívida e quitado sempre vêm escritos, nunca só pela cor.
 - Fontes: **Inter** no corpo; **Barlow Condensed** em títulos e números grandes (`.display`, `.brand-word`).
-- Marca: o poste de barbeiro (`Brand.jsx`, `public/logo.svg`), também na tela de carregamento, com as listras girando.
+- Marca: o poste de barbeiro (`Brand.tsx`, `public/logo.svg`), também na tela de carregamento, com as listras girando.
 - Alvos de toque de 48 px ou mais (campos `h-12`, botões `md` = 48 px, `lg` = 56 px), foco visível em tudo,
   `prefers-reduced-motion` respeitado.
 
@@ -192,14 +202,14 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - **Atendimentos** (`appointments` + `appointment_items`, individuais, FKs compostas com `shop_id` e `user_id`): data
   civil e hora `HH:MM` no fuso da barbearia (padrão: agora), forma de pagamento (Pix, dinheiro, débito, crédito),
   cliente e observação opcionais. Cada item guarda o nome e o preço cobrado, então mudar a lista não muda o passado.
-  O total é a soma dos itens, calculado no back (`utils/appointmentUtils.js`). Data no futuro é recusada.
+  O total é a soma dos itens, calculado no back (`utils/appointmentUtils.ts`). Data no futuro é recusada.
 - Editar troca os itens (apaga e recria) e excluir apaga os itens antes do atendimento: o Histórico guarda cada
   linha e o "Desfazer" devolve o atendimento inteiro. O cliente nasce do nome digitado (mesmo nome em outra caixa é
   o mesmo cliente) e é criado fora do Histórico: desfazer o lançamento mantém o nome para as sugestões.
 - **Fechamento do dia**: total, contagem e cada forma de pagamento (todas listadas, zero quando não usada).
 - "Mais usados primeiro" conta só os itens do próprio barbeiro nos últimos 90 dias.
-- A demonstração ganha a lista sugerida e três semanas de atendimentos para cada sócio fictício (`demoData.js`).
-- A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.js` e
+- A demonstração ganha a lista sugerida e três semanas de atendimentos para cada sócio fictício (`demoData.ts`).
+- A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.ts` e
   entra pelo script `npm run shop:crias`.
 
 ## Etapas
