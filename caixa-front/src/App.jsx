@@ -36,7 +36,8 @@ const router = createBrowserRouter(
               path: "configuracoes",
               lazy: page(() => import("@/features/settings/SettingsLayout"), "SettingsLayout"),
               children: [
-                { index: true, element: <Navigate to="/configuracoes/barbearia" replace /> },
+                { index: true, element: <Navigate to="/configuracoes/servicos" replace /> },
+                { path: "servicos", lazy: page(() => import("@/features/services/ServicesSettings"), "ServicesSettings") },
                 { path: "barbearia", lazy: page(() => import("@/features/shop/ShopSettings"), "ShopSettings") },
                 { path: "historico", lazy: page(() => import("@/features/settings/HistorySettings"), "HistorySettings") },
                 { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },

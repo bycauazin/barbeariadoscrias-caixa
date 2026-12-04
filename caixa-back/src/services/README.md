@@ -26,6 +26,10 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 | `UserService` | criar usuário, excluir conta (histórico individual antes; último sócio leva a barbearia), limpar demonstrações |
 | `ShopService` | barbearia e sócios: ver/editar, convite (HMAC, 7 dias, uso único), prévia, entrar com convite, criar a barbearia na aprovação |
 | `HistoryService` | Histórico com escopos INDIVIDUAL/SHOP: gravar (confere barbearia e dono de cada linha), listar, desfazer (só o autor) |
+| `ServiceService` | lista de serviços da barbearia (nível barbearia): criar, editar, reordenar, apagar ou desativar (se já usado), lista sugerida, aplicar uma tabela de preços (script) |
+| `AppointmentService` | atendimentos (individual): dia com fechamento por forma de pagamento, lançar, editar e excluir (itens antes, para o Histórico), mais usados; cliente criado pelo nome fora do Histórico |
+| `ClientService` | clientes do barbeiro com visitas, gasto e última visita |
+| `demoData.js` | semanas fictícias da demonstração: serviços sugeridos, clientes e atendimentos de cada sócio fictício |
 | `AdminService` | admin da plataforma: contas, barbearias (sem valores), aprovar, excluir |
 | `AccountSecurityService` | aparelhos, 2FA, exportação LGPD, excluir conta |
 | `DemoService` | demonstração: barbearia fictícia com dois sócios fictícios; o visitante entra como um deles. Cada etapa dá dados às telas novas aqui. Teste: [demo.test.js](../../__tests__/integration/demo.test.js) |

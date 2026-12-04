@@ -579,3 +579,42 @@ input::-ms-clear {
     animation: none;
   }
 }
+
+/* ───────── landing (pages/LandingPage.jsx) ───────── */
+
+/* The barber pole as a ground: red, glass, blue, glass. Brand colours only, same in both themes. */
+.pole-stripes {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--pole-red) 0 34px,
+    var(--pole-glass) 34px 68px,
+    var(--pole-blue) 68px 102px,
+    var(--pole-glass) 102px 136px
+  );
+}
+
+/* The hero enters once, on load, in a short cascade. */
+[data-enter] > * {
+  animation: fade-up 640ms var(--ease-out-soft) backwards;
+}
+[data-enter] > *:nth-child(2) { animation-delay: 120ms; }
+[data-enter] > *:nth-child(3) { animation-delay: 240ms; }
+
+/* "3 toques": the active step's target pulses once per beat. */
+@keyframes tap-ring {
+  0% { box-shadow: 0 0 0 0 var(--accent-soft); }
+  40% { box-shadow: 0 0 0 10px var(--highlight); }
+  100% { box-shadow: 0 0 0 16px transparent; }
+}
+.tap-ring { animation: tap-ring 900ms ease-out 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

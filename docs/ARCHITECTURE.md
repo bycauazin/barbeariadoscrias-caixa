@@ -22,6 +22,15 @@ barbeariadoscrias-caixa/
   Routine 5174/3334, para os três rodarem juntos). Front e API têm a mesma origem: o cookie de sessão funciona sem CORS.
 - Produção: projeto próprio na Vercel (site estático + `/api` como função), banco próprio no Neon, `AUTH_SECRET` próprio.
 
+## Linguagem: TypeScript (decisão de 2026-12-04)
+
+Todo o projeto (API, testes, scripts e interface) passa para TypeScript em modo `strict` com
+`noUncheckedIndexedAccess`, de uma vez, antes das etapas 3 a 6. Os tipos vêm das fontes: o Prisma gera os das
+tabelas e os forms do Zod dão os das entradas (`z.infer`); `req.scope` e `req.validated` entram no Express por
+declaration merging; o `ScopedDao` recusa consulta sem escopo também nos tipos. `any` só com o motivo escrito.
+Como o código roda (type stripping do Node 24 ou build) segue o que funcionar na Vercel; ver a seção da
+conversão quando ela terminar.
+
 ## Backend (`caixa-back`)
 
 Camadas no padrão do Desk-API (cada pasta tem um README com o seu contrato):
@@ -175,12 +184,30 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - Alvos de toque de 48 px ou mais (campos `h-12`, botões `md` = 48 px, `lg` = 56 px), foco visível em tudo,
   `prefers-reduced-motion` respeitado.
 
+## Serviços e atendimentos (etapa 2)
+
+- **Serviços** (`services`, nível barbearia): nome único por barbearia sem diferenciar maiúsculas, preço > 0, ícone de
+  uma lista fixa (`SERVICE_ICONS`), ativo, ordem. Mudanças vão para o Histórico da barbearia com o autor ("Mudou o
+  preço do “Platinado” de R$ 120,00 para R$ 140,00"). Serviço já usado não se apaga: `DELETE` o desativa.
+- **Atendimentos** (`appointments` + `appointment_items`, individuais, FKs compostas com `shop_id` e `user_id`): data
+  civil e hora `HH:MM` no fuso da barbearia (padrão: agora), forma de pagamento (Pix, dinheiro, débito, crédito),
+  cliente e observação opcionais. Cada item guarda o nome e o preço cobrado, então mudar a lista não muda o passado.
+  O total é a soma dos itens, calculado no back (`utils/appointmentUtils.js`). Data no futuro é recusada.
+- Editar troca os itens (apaga e recria) e excluir apaga os itens antes do atendimento: o Histórico guarda cada
+  linha e o "Desfazer" devolve o atendimento inteiro. O cliente nasce do nome digitado (mesmo nome em outra caixa é
+  o mesmo cliente) e é criado fora do Histórico: desfazer o lançamento mantém o nome para as sugestões.
+- **Fechamento do dia**: total, contagem e cada forma de pagamento (todas listadas, zero quando não usada).
+- "Mais usados primeiro" conta só os itens do próprio barbeiro nos últimos 90 dias.
+- A demonstração ganha a lista sugerida e três semanas de atendimentos para cada sócio fictício (`demoData.js`).
+- A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.js` e
+  entra pelo script `npm run shop:crias`.
+
 ## Etapas
 
 | Etapa | Escopo | Situação |
 |---|---|---|
 | 1 | Fundação: cópia do Cacau sem finanças, barbearias, sócios, convite, `requireShopMember` e testes de isolamento, login, cadastro com aprovação, 2FA, identidade visual, esqueleto publicado | em andamento |
-| 2 | Serviços, atendimentos e Hoje (MVP), clientes, Histórico individual, script da Barbearia dos Crias | |
+| 2 | Serviços, atendimentos e Hoje (MVP), clientes, Histórico individual, script da Barbearia dos Crias | feita (2026-12-04) |
 | 3 | Bot do Telegram | |
 | 4 | Contas da barbearia (Splitwise), mural, sair da barbearia | |
 | 5 | Relatórios e clientes | |

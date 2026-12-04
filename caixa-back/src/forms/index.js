@@ -20,6 +20,8 @@ import SecuritySessionById from "./security/SessionById.js";
 import ById from "./shared/ById.js";
 import InviteToken from "./shop/InviteToken.js";
 import ShopUpdate from "./shop/Update.js";
+import { ServiceCreate, ServiceReorder, ServiceUpdate } from "./service/Save.js";
+import { AppointmentCreate, AppointmentDay, AppointmentUpdate } from "./appointment/Save.js";
 
 const forms = {
   shared: { ById },
@@ -33,6 +35,8 @@ const forms = {
   },
   shop: { Update: ShopUpdate, InviteToken },
   history: { List: HistoryList },
+  service: { Create: ServiceCreate, Update: ServiceUpdate, Reorder: ServiceReorder },
+  appointment: { Create: AppointmentCreate, Update: AppointmentUpdate, Day: AppointmentDay },
 };
 
 export default forms;

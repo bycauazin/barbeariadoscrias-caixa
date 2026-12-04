@@ -29,6 +29,18 @@ describe("demonstration accounts", () => {
       ["Rafael Lima", true],
       ["Diego Souza", false],
     ]);
+
+    // Weeks of fictional work: the services, and the visitor's own clients and appointments only.
+    expect((await agent.get("/api/v1/services")).body.data.length).toBeGreaterThan(5);
+    const visitorId = res.body.data.user.id;
+    const own = await prisma.appointment.count({ where: { userId: visitorId } });
+    const partners = await prisma.appointment.count({ where: { shopId: res.body.data.user.shop.id, userId: { not: visitorId } } });
+    expect(own).toBeGreaterThan(30);
+    expect(partners).toBeGreaterThan(30);
+    const clients = (await agent.get("/api/v1/clients")).body.data;
+    expect(clients.map((c) => c.name)).toContain("Caio");
+    expect(clients.map((c) => c.name)).not.toContain("Leandro"); // the partner's client
+    expect((await agent.get("/api/v1/history")).body.data).toEqual([]); // the demo's own data is nobody's action
   });
 
   it("gives each visitor their own copy, and leaving deletes it", { timeout: 90_000 }, async () => {

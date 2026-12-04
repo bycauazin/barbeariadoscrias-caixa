@@ -54,4 +54,19 @@ export const ROUTE_ACCESS = {
   "GET /history": "shop",
   "POST /history/:id/undo": "shop",
   "POST /history/:id/undo-from": "shop",
+
+  "GET /services": "shop",
+  "POST /services": "shop",
+  "POST /services/suggested": "shop",
+  "PUT /services/order": "shop",
+  "PATCH /services/:id": "shop",
+  "DELETE /services/:id": "shop",
+
+  "GET /appointments": "individual",
+  "GET /appointments/top-services": "individual",
+  "GET /clients": "individual",
+  "POST /appointments": "individual",
+  "GET /appointments/:id": "individual",
+  "PUT /appointments/:id": "individual",
+  "DELETE /appointments/:id": "individual",
 };

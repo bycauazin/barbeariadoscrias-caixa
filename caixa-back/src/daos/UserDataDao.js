@@ -11,7 +11,7 @@ import { prisma } from "../database/prisma.js";
 class UserDataDao {
   async exportAll(userId) {
     const byDate = { where: { userId }, orderBy: { createdAt: "asc" } };
-    const [user, settings, memberships, history, auditLogs] = await prisma.$transaction([
+    const [user, settings, memberships, history, auditLogs, clients, appointments] = await prisma.$transaction([
       prisma.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, name: true, role: true, createdAt: true, emailVerifiedAt: true, approvedAt: true, onboardingCompletedAt: true, twoFactorEnabledAt: true },
@@ -27,8 +27,26 @@ class UserDataDao {
         select: { id: true, scope: true, shopId: true, summary: true, changes: true, createdAt: true, undoneAt: true },
       }),
       prisma.auditLog.findMany({ ...byDate, select: { action: true, entityType: true, entityId: true, shopId: true, createdAt: true } }),
+      // Individual tables: only rows whose user_id is this user.
+      prisma.client.findMany({ ...byDate, select: { id: true, shopId: true, name: true, createdAt: true } }),
+      prisma.appointment.findMany({
+        where: { userId },
+        orderBy: [{ date: "asc" }, { time: "asc" }],
+        select: {
+          id: true,
+          shopId: true,
+          date: true,
+          time: true,
+          paymentMethod: true,
+          totalCents: true,
+          note: true,
+          client: { select: { name: true } },
+          items: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } },
+          createdAt: true,
+        },
+      }),
     ]);
-    return { user, settings, memberships, history, auditLogs };
+    return { user, settings, memberships, history, auditLogs, clients, appointments };
   }
 }
 

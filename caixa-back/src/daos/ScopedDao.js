@@ -82,6 +82,11 @@ export class IndividualDao extends ScopedBase {
     return this.model(options).create({ data: { ...data, ...memberFilter(scope) } });
   }
 
+  /** Several rows at once (recorded one by one in the Histórico). */
+  createMany(scope, rows, options = {}) {
+    return this.model(options).createMany({ data: rows.map((data) => ({ ...data, ...memberFilter(scope) })) });
+  }
+
   update(scope, id, data, options = {}) {
     return this.model(options).update({ where: this.key(scope, id), data });
   }
@@ -124,6 +129,11 @@ export class ShopDataDao extends ScopedBase {
 
   create(scope, data, options = {}) {
     return this.model(options).create({ data: { ...data, ...shopFilter(scope) } });
+  }
+
+  /** Several rows at once (recorded one by one in the Histórico). */
+  createMany(scope, rows, options = {}) {
+    return this.model(options).createMany({ data: rows.map((data) => ({ ...data, ...shopFilter(scope) })) });
   }
 
   update(scope, id, data, options = {}) {

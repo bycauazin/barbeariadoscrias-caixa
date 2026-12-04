@@ -1,0 +1,23 @@
+import { Router } from "express";
+import AppointmentController from "../controllers/AppointmentController.js";
+import forms from "../forms/index.js";
+import { requireAuth } from "../middlewares/auth.js";
+import { requireShopMember } from "../middlewares/shop.js";
+
+/**
+ * Atendimentos and clientes (individual). Mounted after recordHistory: changes
+ * go to the barber's own history. The barber always comes from the session.
+ */
+const router = Router();
+const { routes } = AppointmentController;
+const member = [requireAuth, requireShopMember];
+
+router.get(routes.base, ...member, forms.appointment.Day.validate, AppointmentController.day());
+router.get(routes.topServices, ...member, AppointmentController.topServices());
+router.get(routes.clients, ...member, AppointmentController.clients());
+router.post(routes.base, ...member, forms.appointment.Create.validate, AppointmentController.create());
+router.get(routes.byId, ...member, forms.shared.ById.validate, AppointmentController.get());
+router.put(routes.byId, ...member, forms.appointment.Update.validate, AppointmentController.update());
+router.delete(routes.byId, ...member, forms.shared.ById.validate, AppointmentController.remove());
+
+export default router;

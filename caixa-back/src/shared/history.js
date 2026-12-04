@@ -19,7 +19,13 @@ const storage = new AsyncLocalStorage();
  * `id` primary key and a `shopId` (the shop itself: its `id`). New tables
  * enter here when their stage is built.
  */
-export const TRACKED_MODELS = new Map([["shop", "SHOP"]]);
+export const TRACKED_MODELS = new Map([
+  ["shop", "SHOP"],
+  ["service", "SHOP"],
+  ["client", "INDIVIDUAL"],
+  ["appointment", "INDIVIDUAL"],
+  ["appointmentItem", "INDIVIDUAL"],
+]);
 
 /** Thrown when one request writes rows of both scopes: a bug, so the request fails (and rolls back). */
 export class MixedHistoryScopeError extends Error {

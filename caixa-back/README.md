@@ -49,6 +49,8 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `/api/v1/admin/users`, `/api/v1/admin/shops` | só o admin da plataforma: contas, liberar (`POST /users/:id/approve`, cria a barbearia pedida), excluir; lista de barbearias (nomes, nunca valores) |
 | `/api/v1/invites/preview` | público: nome e cidade da barbearia de um link de convite |
 | `/api/v1/shop`, `/api/v1/shop/invite`, `/api/v1/shop/join` | a barbearia do usuário logado (sem id na URL): ver e editar, gerar/cancelar convite; entrar com um convite |
+| `/api/v1/services` | lista de serviços da barbearia (todos os sócios): `GET`, `POST`, `POST /suggested` (lista pronta, só com a lista vazia), `PUT /order`, `PATCH /:id`, `DELETE /:id` (desativa se já foi usado) |
+| `/api/v1/appointments`, `/api/v1/clients` | atendimentos do próprio barbeiro: `GET ?date=` (dia + fechamento), `GET /top-services`, `POST`, `GET/PUT/DELETE /:id`; `GET /clients` |
 | `/api/v1/history` | Histórico: `?scope=me` (individual) ou `?scope=shop`; `POST /:id/undo` e `/:id/undo-from` (só o autor) |
 
 ## Scripts
@@ -62,6 +64,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run db:deploy:prod` | aplica migrations pendentes no banco de produção, lendo **só** `.env.production` (ignorado pelo Git) |
 | `npm run db:status:prod` | só leitura: mostra migração com falha (e o erro) e o que existe no banco de produção |
 | `npm run user:create` | cria um usuário já confirmado e sem barbearia, admin por padrão (senha digitada, nunca no repositório) |
+| `npm run shop:crias -- a@x.com b@y.com` | cadastra a Barbearia dos Crias, os sócios que faltarem (senha digitada) e a tabela de preços de 01/12/2026; rodar de novo não duplica. `shop:crias:prod` faz o mesmo no Neon (`.env.production` com `DATABASE_URL` direto e o mesmo `AUTH_SECRET` da Vercel) |
 | `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
 | `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |
 | `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |

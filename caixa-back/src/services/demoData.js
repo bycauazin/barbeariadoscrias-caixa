@@ -1,0 +1,73 @@
+import { randomUUID } from "node:crypto";
+import { PAYMENT_METHODS } from "../shared/constants.js";
+import { SUGGESTED_SERVICES } from "../shared/servicePresets.js";
+import { localDateTime } from "../utils/appointmentUtils.js";
+import { addDays, civilDateToDb } from "../utils/dateUtils.js";
+
+/**
+ * Fictional weeks of a demonstration shop: the suggested service list and,
+ * for each fictional partner, their own clients and appointments. Written
+ * straight into the transaction (a demo is not an action of anyone's
+ * Histórico). Every name and number here is made up.
+ */
+const DAYS = 21;
+const CLIENTS = [
+  ["João Pedro", "Caio", "Matheus", "Lucas Silva", "Gabriel", "Rafa do 12", "Thiago", "Vinícius", "Enzo", "Davi", "Murilo", "Pedro Henrique"],
+  ["Bruno", "Leandro", "Igor", "Felipe", "Juninho", "Renan", "Samuel", "Kauã", "Arthur", "Otávio", "Wesley", "Nicolas"],
+];
+/** Weights of each suggested service (corte and disfarçado sell the most). */
+const WEIGHTS = [6, 9, 5, 3, 3, 1, 2, 1, 1, 1];
+const PAYMENT_WEIGHTS = [6, 3, 1, 2];
+
+const pick = (list, weights) => {
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (const [i, w] of weights.entries()) if ((r -= w) < 0) return list[i];
+  return list.at(-1);
+};
+const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+const hhmm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** @param {import("@prisma/client").Prisma.TransactionClient} tx */
+export async function fillDemoShop(tx, shop, partnerIds) {
+  const services = await tx.service.createManyAndReturn({
+    data: SUGGESTED_SERVICES.map((s, position) => ({ shopId: shop.id, name: s.name, priceCents: s.priceCents, icon: s.icon, position })),
+  });
+  const now = localDateTime(shop.timezone);
+  const nowMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3));
+
+  for (const [index, userId] of partnerIds.entries()) {
+    const clients = await tx.client.createManyAndReturn({ data: CLIENTS[index].map((name) => ({ shopId: shop.id, userId, name })) });
+    const appointments = [];
+    const items = [];
+    for (let back = DAYS - 1; back >= 0; back--) {
+      const date = addDays(now.date, -back);
+      if (new Date(`${date}T12:00:00Z`).getUTCDay() === 1) continue; // closed on Mondays
+      const latest = back === 0 ? Math.min(nowMinutes - 20, 20 * 60) : 20 * 60;
+      if (latest < 9 * 60) continue;
+      const count = back === 0 ? between(2, 4) : between(4, 9);
+      const times = Array.from({ length: count }, () => {
+        const m = between(9 * 60, latest);
+        return m - (m % 5);
+      }).sort((x, y) => x - y);
+      for (const minutes of times) {
+        const chosen = [pick(services, WEIGHTS)];
+        if (Math.random() < 0.15) chosen.push(services[4]); // + barba
+        const id = randomUUID();
+        const total = chosen.reduce((sum, s) => sum + s.priceCents, 0);
+        appointments.push({
+          id,
+          shopId: shop.id,
+          userId,
+          date: civilDateToDb(date),
+          time: hhmm(minutes),
+          paymentMethod: pick(PAYMENT_METHODS, PAYMENT_WEIGHTS),
+          clientId: Math.random() < 0.6 ? clients[between(0, clients.length - 1)].id : null,
+          totalCents: total,
+        });
+        chosen.forEach((s, position) => items.push({ shopId: shop.id, userId, appointmentId: id, serviceId: s.id, name: s.name, priceCents: s.priceCents, position }));
+      }
+    }
+    await tx.appointment.createMany({ data: appointments });
+    await tx.appointmentItem.createMany({ data: items });
+  }
+}

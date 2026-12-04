@@ -40,7 +40,7 @@ dentro de `caixa-back`. Toda migração nova vai primeiro para o Neon e só depo
 | Etapa | Escopo | Situação |
 |---|---|---|
 | 1 | Fundação: barbearias, sócios, convite, isolamento, login e segurança, identidade visual | em andamento |
-| 2 | Serviços, atendimentos e tela Hoje (MVP) | |
+| 2 | Serviços, atendimentos e tela Hoje (MVP) | feita: falta só publicar junto com a etapa 1 |
 | 3 | Bot do Telegram | |
 | 4 | Contas da barbearia | |
 | 5 | Relatórios e clientes | |

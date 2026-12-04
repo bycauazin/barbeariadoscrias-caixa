@@ -1,6 +1,8 @@
 import HistoryDao from "../daos/HistoryDao.js";
 import { withTransaction } from "../database/transaction.js";
+import { PAYMENT_LABELS } from "../shared/constants.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../shared/errors.js";
+import { formatBRL } from "../utils/moneyUtils.js";
 
 const LIST_LIMIT = 60;
 const brDate = (date) =>
@@ -26,6 +28,42 @@ const DESCRIBERS = [
     if (b.name !== a.name) parts.push(`o nome da barbearia de “${b.name}” para “${a.name}”`);
     if (b.city !== a.city) parts.push(`a cidade de “${b.city}” para “${a.city}”`);
     return parts.length ? `Mudou ${parts.join(" e ")}` : "Editou a barbearia";
+  },
+  // Atendimentos (individual): what was done, the total, how it was paid.
+  (of) => {
+    const change = of("appointment")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    const items = of("appointmentItem");
+    const names = (side) => items.map((i) => i[side]).filter(Boolean).sort((x, y) => x.position - y.position).map((i) => i.name);
+    const day = new Date(row.date).toISOString(); // a civil date (UTC midnight), Date or JSON string
+    const when = `${day.slice(8, 10)}/${day.slice(5, 7)} ${row.time}`;
+    if (!change.before) return `Lançou atendimento: ${names("after").join(" + ")} · ${formatBRL(row.totalCents)} · ${PAYMENT_LABELS[row.paymentMethod]}`;
+    if (!change.after) return `Excluiu o atendimento de ${when}: ${names("before").join(" + ")} · ${formatBRL(row.totalCents)}`;
+    const { before: b, after: a } = change;
+    const parts = [];
+    if (b.totalCents !== a.totalCents) parts.push(`total de ${formatBRL(b.totalCents)} para ${formatBRL(a.totalCents)}`);
+    if (b.paymentMethod !== a.paymentMethod) parts.push(`pagamento de ${PAYMENT_LABELS[b.paymentMethod]} para ${PAYMENT_LABELS[a.paymentMethod]}`);
+    return `Editou o atendimento de ${when}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  },
+  // Serviços (shop): every partner reads these in the shop's history.
+  (of) => {
+    const changes = of("service");
+    if (changes.length === 0) return null;
+    const created = changes.filter((c) => !c.before);
+    if (created.length > 1) return `Cadastrou ${created.length} serviços`;
+    if (changes.length > 1) return created.length ? "Atualizou a lista de serviços" : "Reordenou os serviços";
+    const { before: b, after: a } = changes[0];
+    if (!b) return `Cadastrou o serviço “${a.name}” (${formatBRL(a.priceCents)})`;
+    if (!a) return `Apagou o serviço “${b.name}”`;
+    const parts = [];
+    if (b.name !== a.name) parts.push(`renomeou “${b.name}” para “${a.name}”`);
+    if (b.priceCents !== a.priceCents) parts.push(`mudou o preço do “${a.name}” de ${formatBRL(b.priceCents)} para ${formatBRL(a.priceCents)}`);
+    if (b.active !== a.active) parts.push(a.active ? `reativou o serviço “${a.name}”` : `desativou o serviço “${a.name}”`);
+    if (!parts.length && b.icon !== a.icon) parts.push(`trocou o ícone do “${a.name}”`);
+    if (!parts.length && b.position !== a.position) parts.push("reordenou os serviços");
+    const text = parts.join(" e ") || `editou o serviço “${a.name}”`;
+    return text[0].toUpperCase() + text.slice(1);
   },
 ];
 

@@ -4,6 +4,7 @@ import ShopMemberDao from "../daos/ShopMemberDao.js";
 import UserDao from "../daos/UserDao.js";
 import { withTransaction } from "../database/transaction.js";
 import { DEMO_EMAIL_DOMAIN, DEMO_LIFETIME_HOURS, DEMO_MAX_ACCOUNTS, DEMO_NAME, DEMO_PARTNER_NAME, DEMO_SHOP } from "../shared/constants.js";
+import { fillDemoShop } from "./demoData.js";
 import logger from "./logger.js";
 import UserService from "./UserService.js";
 
@@ -18,7 +19,8 @@ const demoEmail = () => `demo-${randomBytes(9).toString("base64url").toLowerCase
  * Each visitor gets their own copy (nobody sees what another visitor typed),
  * built through the same services as the real app so every rule holds. A copy
  * is deleted when the visitor leaves it or after DEMO_LIFETIME_HOURS.
- * The fictional weeks of appointments and bills come with stages 2–4.
+ * It comes with the suggested service list and three weeks of appointments
+ * for each partner (demoData.js); the shared bills come with stage 4.
  */
 class DemoService {
   isDemo(user) {
@@ -63,6 +65,7 @@ class DemoService {
       const shop = await ShopDao.create({ name: DEMO_SHOP.name, city: DEMO_SHOP.city }, { tx });
       await ShopMemberDao.create(shop.id, visitor.id, { tx });
       await ShopMemberDao.create(shop.id, partner.id, { tx });
+      await fillDemoShop(tx, shop, [visitor.id, partner.id]);
       await UserDao.updateById(visitor.id, { onboardingCompletedAt: new Date() }, { tx });
     });
     return visitor.id;

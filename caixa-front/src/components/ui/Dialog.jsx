@@ -8,7 +8,8 @@ import { Button } from "./Button";
  * inert background come from the browser. Renders as a bottom sheet on
  * small screens and a centered panel from `sm` up.
  */
-export function Dialog({ open, onClose, title, description, children, footer, size = "md" }) {
+/** `focusField={false}`: open without focusing a text field (no phone keyboard over a grid of buttons). */
+export function Dialog({ open, onClose, title, description, children, footer, size = "md", focusField = true }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -18,10 +19,10 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       dialog.showModal();
       // showModal focuses the first focusable element (the close button);
       // start on the first form field instead.
-      dialog.querySelector("form input:not([type=hidden]), form select, form textarea")?.focus();
+      if (focusField) dialog.querySelector("form input:not([type=hidden]), form select, form textarea")?.focus();
     }
     if (!open && dialog.open) dialog.close();
-  }, [open]);
+  }, [open, focusField]);
 
   // Phones: keep the bottom sheet above the on-screen keyboard. iOS does not resize the
   // page for the keyboard, so the sheet follows the visual viewport: it is lifted by the

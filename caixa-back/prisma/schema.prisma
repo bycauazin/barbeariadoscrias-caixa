@@ -71,6 +71,10 @@ model User {
   invitesCreated  ShopInvite[] @relation("InviteCreatedBy")
   invitesUsed     ShopInvite[] @relation("InviteUsedBy")
 
+  clients          Client[]
+  appointments     Appointment[]
+  appointmentItems AppointmentItem[]
+
   @@index([demoExpiresAt])
   @@map("users")
 }
@@ -188,6 +192,11 @@ model Shop {
   history HistoryAction[]
   audit   AuditLog[]
 
+  services         Service[]
+  clients          Client[]
+  appointments     Appointment[]
+  appointmentItems AppointmentItem[]
+
   @@map("shops")
 }
 
@@ -231,6 +240,110 @@ model ShopInvite {
   @@index([shopId])
   @@index([usedById])
   @@map("shop_invites")
+}
+
+// ─────────────────── Services and appointments (stage 2) ───────────────────
+
+/// The shop's service list (shop level: every partner sees and edits it, in
+/// the shop's history). Combos are services of their own ("Corte + barba").
+/// A service that was used is never deleted, only deactivated. SQL: name
+/// unique per shop (case-insensitive), price > 0.
+model Service {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  shopId     String   @map("shop_id") @db.Uuid
+  name       String
+  priceCents Int      @map("price_cents")
+  /// Lucide icon name (kebab-case).
+  icon       String   @default("scissors")
+  active     Boolean  @default(true)
+  position   Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop  Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items AppointmentItem[]
+
+  @@unique([id, shopId])
+  @@index([shopId, position])
+  @@map("services")
+}
+
+enum PaymentMethod {
+  PIX
+  CASH
+  DEBIT
+  CREDIT
+}
+
+/// A barber's own client (individual): born from the name typed in an
+/// appointment. SQL: name unique per barber (case-insensitive).
+model Client {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  shopId    String   @map("shop_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@unique([id, shopId, userId])
+  @@index([shopId, userId])
+  @@map("clients")
+}
+
+/// One appointment (individual): when, how it was paid, the services done
+/// (items, each with the price charged) and, optionally, the client.
+/// `date` is the civil day in the shop's time zone and `time` "HH:MM".
+/// `total_cents` = sum of the items (kept by the service, CHECK > 0).
+model Appointment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  shopId        String        @map("shop_id") @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  date          DateTime      @db.Date
+  time          String
+  paymentMethod PaymentMethod @map("payment_method")
+  clientId      String?       @map("client_id") @db.Uuid
+  note          String?
+  totalCents    Int           @map("total_cents")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop   Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client?           @relation(fields: [clientId, shopId, userId], references: [id, shopId, userId], onDelete: NoAction)
+  items  AppointmentItem[]
+
+  @@unique([id, shopId, userId])
+  @@index([shopId, userId, date, time])
+  @@index([clientId])
+  @@map("appointments")
+}
+
+/// A service done in an appointment, with the price charged then (changing
+/// the list later does not change it) and the name it had.
+model AppointmentItem {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  shopId        String   @map("shop_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  appointmentId String   @map("appointment_id") @db.Uuid
+  serviceId     String?  @map("service_id") @db.Uuid
+  name          String
+  priceCents    Int      @map("price_cents")
+  position      Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shop        Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId, shopId, userId], references: [id, shopId, userId], onDelete: Cascade)
+  service     Service?    @relation(fields: [serviceId, shopId], references: [id, shopId], onDelete: NoAction)
+
+  @@index([shopId, userId])
+  @@index([appointmentId])
+  @@index([serviceId])
+  @@map("appointment_items")
 }
 
 // ─────────────────────────── History and audit ───────────────────────────

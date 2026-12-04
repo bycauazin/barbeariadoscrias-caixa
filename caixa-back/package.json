@@ -11,6 +11,8 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "start": "node server.js",
     "user:create": "node --env-file-if-exists=.env scripts/create-user.js",
+    "shop:crias": "node --env-file-if-exists=.env scripts/setup-crias.js",
+    "shop:crias:prod": "node --env-file=.env.production scripts/setup-crias.js",
     "mail:test": "node --env-file-if-exists=.env scripts/send-test-mail.js",
     "user:disable-2fa": "node --env-file-if-exists=.env scripts/disable-two-factor.js",
     "db:migrate": "prisma migrate dev && prisma generate",

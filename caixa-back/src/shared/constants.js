@@ -78,3 +78,20 @@ export const INVITE_WINDOW_MINUTES = 15;
 /** Shop names and cities: 2 to 80 characters (CHECK in SQL too). */
 export const SHOP_TEXT_MIN = 2;
 export const SHOP_TEXT_MAX = 80;
+
+// ───────────── Services and appointments (stage 2) ─────────────
+
+/** Payment methods, in the order the screens show them. No card fee in this version. */
+export const PAYMENT_METHODS = Object.freeze(["PIX", "CASH", "DEBIT", "CREDIT"]);
+export const PAYMENT_LABELS = Object.freeze({ PIX: "Pix", CASH: "Dinheiro", DEBIT: "Débito", CREDIT: "Crédito" });
+/** Services in one appointment ("corte + barba + sobrancelha" is 3). */
+export const APPOINTMENT_MAX_ITEMS = 10;
+/** Services in a shop's list. */
+export const SERVICES_MAX = 60;
+export const SERVICE_NAME_MAX = 60;
+export const CLIENT_NAME_MAX = 60;
+export const APPOINTMENT_NOTE_MAX = 200;
+/** "Mais usados primeiro" on the launch screen: the barber's own appointments in this window. */
+export const TOP_SERVICES_DAYS = 90;
+/** How far back an appointment can be launched or moved (forgot to launch last week). */
+export const APPOINTMENT_MAX_DAYS_BACK = 400;
