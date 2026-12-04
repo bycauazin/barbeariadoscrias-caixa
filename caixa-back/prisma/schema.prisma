@@ -1,0 +1,290 @@
+// Barbearia dos Crias (caixa) — PostgreSQL schema
+//
+// Conventions (see docs/ARCHITECTURE.md → "Modelo de acesso"):
+// - A shop (`shops`) is the tenant. A user belongs to at most one shop at a
+//   time (`shop_members`, partial unique index on active members, in SQL).
+// - Three levels of data:
+//   · individual (a barber's own appointments, clients…): `shop_id` AND
+//     `user_id`, composite unique (id, shop_id, user_id); children reference
+//     parents through (parent_id, shop_id, user_id);
+//   · shop (service list) and shared (expenses, settlements): `shop_id`,
+//     composite unique (id, shop_id); children reference (parent_id, shop_id).
+//   The database itself rejects cross-shop / cross-user references.
+// - Money is stored as integer cents (`*_cents`, Int). Never floats.
+// - Civil dates use `date`; instants use `timestamptz`. "Today" comes from the
+//   shop's time zone (default America/Sao_Paulo).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Auth ─────────────────────────────
+
+/// ADMIN = platform admin: approves sign-ups, sees shops and users, never amounts.
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model User {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  email                 String    @unique // always stored lower-cased
+  name                  String
+  passwordHash          String    @map("password_hash")
+  role                  UserRole  @default(USER)
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
+  /// Set when the user opens the confirmation link (or resets the password by e-mail).
+  /// Login is refused while null.
+  emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Set when the platform admin lets a new shop's sign-up in. A partner who
+  /// signs up through an invite starts approved. Login is refused while null.
+  approvedAt            DateTime? @map("approved_at") @db.Timestamptz(3)
+  /// Public sign-up that creates a shop: its name and city, kept until the
+  /// admin approves (the shop is created then) — the admin sees what they approve.
+  pendingShopName       String?   @map("pending_shop_name")
+  pendingShopCity       String?   @map("pending_shop_city")
+  /// Only on demonstration accounts (one per visitor, fictional data): when
+  /// it stops working and is deleted. Null on every real account.
+  demoExpiresAt         DateTime? @map("demo_expires_at") @db.Timestamptz(3)
+  /// Two-step verification (authenticator app, TOTP). The secret is stored
+  /// encrypted (AES-256-GCM, key derived from AUTH_SECRET); it is set while
+  /// the user sets it up, and 2FA is on only once `twoFactorEnabledAt` is set.
+  twoFactorSecret       String?   @map("two_factor_secret")
+  twoFactorEnabledAt    DateTime? @map("two_factor_enabled_at") @db.Timestamptz(3)
+  /// Last 30-second step whose code was accepted: each code works only once.
+  twoFactorLastStep     Int?      @map("two_factor_last_step")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions      Session[]
+  authTokens    AuthToken[]
+  recoveryCodes RecoveryCode[]
+  settings      UserSettings?
+  auditLogs     AuditLog[]
+  history       HistoryAction[]
+
+  memberships     ShopMember[]
+  invitesCreated  ShopInvite[] @relation("InviteCreatedBy")
+  invitesUsed     ShopInvite[] @relation("InviteUsedBy")
+
+  @@index([demoExpiresAt])
+  @@map("users")
+}
+
+model Session {
+  id         String   @id
+  userId     String   @map("user_id") @db.Uuid
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  userAgent  String?  @map("user_agent")
+  ipAddress  String?  @map("ip_address")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  EMAIL_CHANGE
+  /// Password accepted, waiting for the authenticator code (never e-mailed).
+  TWO_FACTOR_LOGIN
+}
+
+/// One-time recovery codes for two-step verification (when the phone is
+/// lost). `id` is the HMAC of the code; the code itself is shown only once.
+model RecoveryCode {
+  id        String   @id
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+/// Requests per client per minute, for the API-wide limit. One row per
+/// bucket ("ip:1.2.3.4") and minute; old rows are deleted now and then.
+model RequestCounter {
+  bucket      String
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@id([bucket, windowStart])
+  @@index([windowStart])
+  @@map("request_counters")
+}
+
+/// One-time tokens sent by e-mail (confirm account, reset password, confirm a
+/// new e-mail). `id` is the HMAC of the token in the link; the raw token is
+/// never stored. Deleted when used, replaced when a new one is asked for.
+model AuthToken {
+  id        String           @id
+  userId    String           @map("user_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  /// EMAIL_CHANGE only: the address being confirmed.
+  newEmail  String?          @map("new_email")
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+/// Login attempts, used for rate limiting (per e-mail and per IP). Other
+/// limited actions (sign-up, e-mails, invites) use it too, with a prefixed
+/// identifier such as "register-ip:1.2.3.4" and no ip_address.
+model LoginAttempt {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String // lower-cased e-mail as typed
+  ipAddress  String?  @map("ip_address")
+  success    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([identifier, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_attempts")
+}
+
+// ─────────────────────────── Settings ───────────────────────────
+
+model UserSettings {
+  userId    String   @id @map("user_id") @db.Uuid
+  locale    String   @default("pt-BR")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+// ──────────────────────── Shops and partners ────────────────────────
+
+/// A barbershop: the tenant. It has no owner — every active partner has the
+/// same rights. Deleted only when its last partner goes (or by the platform admin).
+model Shop {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  city      String
+  /// IANA time zone for "today" in this shop.
+  timezone  String   @default("America/Sao_Paulo")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  members ShopMember[]
+  invites ShopInvite[]
+  history HistoryAction[]
+  audit   AuditLog[]
+
+  @@map("shops")
+}
+
+/// A partner of a shop. `left_at` set = no longer a partner (the row stays:
+/// shared records keep who paid them). SQL-only partial unique indexes:
+/// one active shop per user, one active row per (shop, user).
+model ShopMember {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  shopId   String    @map("shop_id") @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
+  leftAt   DateTime? @map("left_at") @db.Timestamptz(3)
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([id, shopId])
+  @@index([shopId])
+  @@index([userId])
+  @@map("shop_members")
+}
+
+/// "Convidar sócio": a single-use link that expires in 7 days. `id` is the
+/// HMAC of the token in the link; the raw token is shown once to whoever
+/// created it. A shop has at most one open invite (a new one replaces it).
+/// Used by a sign-up: `used_by` is set at sign-up, the partner joins when
+/// the e-mail is confirmed.
+model ShopInvite {
+  id          String    @id
+  shopId      String    @map("shop_id") @db.Uuid
+  createdById String?   @map("created_by") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  usedById    String?   @map("used_by") @db.Uuid
+
+  shop      Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  usedBy    User? @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([shopId])
+  @@index([usedById])
+  @@map("shop_invites")
+}
+
+// ─────────────────────────── History and audit ───────────────────────────
+
+/// INDIVIDUAL: a barber's own data (seen and undone only by them).
+/// SHOP: the shop's service list and the shared bills (seen by every partner,
+/// undone only by the author).
+enum HistoryScope {
+  INDIVIDUAL
+  SHOP
+}
+
+model HistoryAction {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  scope     HistoryScope
+  /// The author. Null only on SHOP actions of an account that was deleted
+  /// (CHECK in SQL): an individual action always goes with its owner.
+  userId    String?      @map("user_id") @db.Uuid
+  /// The shop the data belongs to (individual data also lives inside a shop).
+  shopId    String       @map("shop_id") @db.Uuid
+  /// Author's name when the action was made (the shop's mural keeps it after the account goes).
+  authorName String      @default("") @map("author_name")
+  /// What happened, in words ("Mudou o nome da barbearia para “Crias”").
+  summary   String
+  /// [{ model, id, before, after }]: before = null → created; after = null → deleted.
+  changes   Json
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  undoneAt  DateTime?    @map("undone_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  shop Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scope, createdAt])
+  @@index([shopId, scope, createdAt])
+  @@map("history_actions")
+}
+
+/// Sensitive actions (login, password, sessions, invites, 2FA, admin). Never
+/// amounts. `shop_id` is set for shop events (invite created, partner joined).
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  shopId     String?  @map("shop_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([shopId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

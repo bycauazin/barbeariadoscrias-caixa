@@ -1,0 +1,3 @@
+# Páginas públicas
+
+[LandingPage.jsx](LandingPage.jsx) apresenta o produto com as próprias telas do app em HTML (Hoje, sócios, contas da barbearia, bot), uma seção por tela. [LoginPage.jsx](LoginPage.jsx) entra (com 2FA) ou abre a demonstração. [SignupPage.jsx](SignupPage.jsx) cria a conta de dois jeitos: barbearia nova (nome e cidade, com aprovação) ou pelo convite (o token chega no estado do roteador). [PasswordPages.jsx](PasswordPages.jsx) e [EmailLinkPages.jsx](EmailLinkPages.jsx) atendem os links dos e-mails. [NotFoundPage.jsx](NotFoundPage.jsx). A moldura delas é o [AuthShell](../components/layout/AuthShell.jsx).

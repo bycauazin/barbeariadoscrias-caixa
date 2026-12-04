@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="Barbearia dos Crias — o caixa da barbearia: lance cada atendimento em segundos e divida as contas entre os sócios." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#F6F2EA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161514" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.ico?v=7" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=7" />
+    <!-- Installed app (PWA): the manifest is added by vite-plugin-pwa; on iPhone these open it full screen. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Crias" />
+    <title>Barbearia dos Crias</title>
+    <script>
+      // Resolve the theme before first paint (no flash). Preference: "light" | "dark" | "system".
+      (function () {
+        var pref = "system";
+        try { pref = localStorage.getItem("caixa-theme") || "system"; } catch (e) {}
+        var dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+    <!-- Loading screen (same markup as src/components/layout/LoadingScreen.jsx): a barber pole whose
+         stripes turn. Styles live here so it shows before the bundle; it fades in after 180 ms so a fast
+         load never flashes it. Colors are the theme tokens of src/index.css, repeated by value. -->
+    <style>
+      .boot { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #F6F2EA; animation: boot-in 260ms ease-out 180ms backwards;
+        --boot-ink: #1C1B19; --boot-red: #B3261E; --boot-blue: #1F4E79; --boot-glass: #FFFDF9; }
+      [data-theme="dark"] .boot { background: #161514; --boot-ink: #F6F2EA; --boot-red: #B3261E; --boot-blue: #1F4E79; --boot-glass: #FFFDF9; }
+      .boot-pole { display: flex; flex-direction: column; align-items: center; }
+      .boot-cap { width: 40px; height: 12px; border-radius: 6px; background: var(--boot-ink); }
+      .boot-glass { width: 30px; height: 92px; border: 2px solid var(--boot-ink); border-block: 0; overflow: hidden;
+        background: repeating-linear-gradient(-35deg, var(--boot-red) 0 8px, var(--boot-glass) 8px 16px, var(--boot-blue) 16px 24px, var(--boot-glass) 24px 32px);
+        background-size: 100% 78px; animation: boot-turn 1.1s linear infinite; }
+      .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-turn { to { background-position: 0 78px; } }
+      @media (prefers-reduced-motion: reduce) { .boot-glass { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot" role="status">
+        <div class="boot-pole" aria-hidden="true"><span class="boot-cap"></span><span class="boot-glass"></span><span class="boot-cap"></span></div>
+        <span class="boot-sr">Carregando…</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+# Moldura do app
+
+[AppLayout.jsx](AppLayout.jsx) é a casca autenticada: barra no topo, abas embaixo no celular (no topo a partir de `md`), o "olhinho" que esconde valores ([PrivacyToggle.jsx](PrivacyToggle.jsx)), tema e menu da conta; na demonstração, a faixa azul de aviso. As abas ficam em [navigation.js](navigation.js) e crescem com as etapas. [AuthShell.jsx](AuthShell.jsx) é a moldura das telas sem login. [Brand.jsx](Brand.jsx) é a marca (poste de barbeiro + nome, `APP_NAME`). [LoadingScreen.jsx](LoadingScreen.jsx) é a tela de carregamento (poste girando); os estilos `.boot-*` ficam no [index.html](../../../index.html). [ThemeToggle.jsx](ThemeToggle.jsx) troca o tema.

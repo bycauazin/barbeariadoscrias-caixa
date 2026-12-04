@@ -1,0 +1,70 @@
+# caixa-back
+
+API REST da Barbearia dos Crias — Node.js 24, Express 5, Prisma 7, PostgreSQL. JavaScript (ES Modules).
+
+A estrutura segue o padrão em camadas do Desk-API: **routes → forms → controllers → services → daos**, com `utils`, `shared` e `middlewares` separados. Cada pasta tem um README com o contrato dela.
+
+## Fluxo de uma requisição
+
+```
+PATCH /api/v1/shop
+  │
+  ├─ app.js              noStore → apiRateLimit → csrfProtection → loadSession
+  ├─ routes/shopData.js  requireAuth → requireShopMember (req.scope) → forms.shop.Update.validate → ShopController.update()
+  ├─ middlewares/        recordHistory guarda o antes/depois das linhas tocadas (Histórico da barbearia)
+  ├─ forms/              valida params/body (Zod) → req.validated
+  ├─ controllers/        lê req.validated e req.scope, chama 1 service, responde { meta: { success: true }, data }
+  ├─ services/           regra de negócio, transação (withTransaction)
+  └─ daos/               Prisma, sempre com o escopo da sessão (ScopedDao: shopId e, no individual, userId)
+```
+
+Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a mensagem de cada campo inválido.
+
+## Pastas
+
+| Pasta | Responsabilidade |
+| --- | --- |
+| `server.js` | sobe o servidor (entrypoint) |
+| `src/app.js` | monta o Express (usado pelos testes sem `listen`) |
+| `src/config/` | variáveis de ambiente validadas e opções do cookie de sessão |
+| `src/routes/` | URL → auth → Form → Controller |
+| `src/forms/` | validação de entrada (`req.validated`) |
+| `src/controllers/` | handlers HTTP finos |
+| [`src/services/`](src/services/README.md) | regras de negócio, transações, e-mails, logger |
+| [`src/daos/`](src/daos/README.md) | todo acesso ao banco; `ScopedDao.js` é a base dos dados da barbearia |
+| `src/database/` | Prisma Client e `withTransaction` |
+| [`src/middlewares/`](src/middlewares/README.md) | sessão, `requireShopMember`, Histórico, limite de requisições, CSRF, cache, erros |
+| `src/utils/` | funções puras (dinheiro, datas) |
+| `src/shared/` | erros, constantes e captura do Histórico (`history.js`) |
+| `prisma/` | schema e migrations |
+| `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA |
+| [`__tests__/`](__tests__/README.md) | unitários e de integração (Vitest + Supertest) |
+
+## Módulos
+
+| Prefixo | Recurso |
+| --- | --- |
+| `/api/v1/auth`, `/api/v1/me` | login (com verificação em duas etapas), logout, sessão, `POST /auth/demo` (demonstração, pública), criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
+| `/api/v1/me/sessions`, `/api/v1/me/two-factor`, `/api/v1/me/export`, `DELETE /api/v1/me` | segurança: aparelhos conectados, verificação em duas etapas e códigos de recuperação, baixar meus dados, excluir conta |
+| `/api/v1/admin/users`, `/api/v1/admin/shops` | só o admin da plataforma: contas, liberar (`POST /users/:id/approve`, cria a barbearia pedida), excluir; lista de barbearias (nomes, nunca valores) |
+| `/api/v1/invites/preview` | público: nome e cidade da barbearia de um link de convite |
+| `/api/v1/shop`, `/api/v1/shop/invite`, `/api/v1/shop/join` | a barbearia do usuário logado (sem id na URL): ver e editar, gerar/cancelar convite; entrar com um convite |
+| `/api/v1/history` | Histórico: `?scope=me` (individual) ou `?scope=shop`; `POST /:id/undo` e `/:id/undo-from` (só o autor) |
+
+## Scripts
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run dev` | servidor com reload (porta 3335) |
+| `npm start` | servidor (produção) |
+| `npm run db:migrate` | cria/aplica migrations e regenera o Prisma Client |
+| `npm run db:deploy` | aplica migrations pendentes (banco do `.env`) |
+| `npm run db:deploy:prod` | aplica migrations pendentes no banco de produção, lendo **só** `.env.production` (ignorado pelo Git) |
+| `npm run db:status:prod` | só leitura: mostra migração com falha (e o erro) e o que existe no banco de produção |
+| `npm run user:create` | cria um usuário já confirmado e sem barbearia, admin por padrão (senha digitada, nunca no repositório) |
+| `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
+| `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |
+| `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |
+| `npm run test:unit` / `test:integration` | só uma parte |
+
+Banco local: os bancos `caixa` e `caixa_test` com o role `finance` (o mesmo do Cacau e do Routine), por exemplo `CREATE DATABASE caixa OWNER finance ENCODING 'UTF8';`. Configuração: copie `.env.example` para `.env` e gere um `AUTH_SECRET` próprio. Regras de negócio e decisões: [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).

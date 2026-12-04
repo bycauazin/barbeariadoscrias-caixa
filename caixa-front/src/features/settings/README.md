@@ -1,0 +1,3 @@
+# Configurações
+
+[SettingsLayout.jsx](SettingsLayout.jsx) reúne as seções (a aba de admin só para o admin da plataforma). [HistorySettings.jsx](HistorySettings.jsx) mostra o Histórico em duas abas, "Minhas" (só eu vejo) e "Da barbearia" (com o autor; desfazer só nas próprias). [ProfileSettings.jsx](ProfileSettings.jsx) e [SecuritySettings.jsx](SecuritySettings.jsx) cuidam de perfil, senha, aparelhos, 2FA e LGPD. [InstallSettings.jsx](InstallSettings.jsx) é a aba Instalar app (PWA). [AdminSettings.jsx](AdminSettings.jsx) é o admin da plataforma: liberar barbearias novas e ver barbearias e contas, nunca valores. Barbearia e sócios fica em [../shop](../shop/ShopSettings.jsx).

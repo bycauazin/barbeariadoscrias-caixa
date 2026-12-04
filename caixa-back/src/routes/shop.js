@@ -1,0 +1,25 @@
+import { Router } from "express";
+import ShopController from "../controllers/ShopController.js";
+import forms from "../forms/index.js";
+import { blockDemo, requireAuth } from "../middlewares/auth.js";
+import { requireShopMember } from "../middlewares/shop.js";
+
+/**
+ * The shop of the signed-in user. No shop id in any URL: it comes from the
+ * session's membership (requireShopMember).
+ */
+const router = Router();
+const { routes } = ShopController;
+
+// Public: what an invite link opens.
+router.post(routes.invitePreview, forms.shop.InviteToken.validate, ShopController.preview());
+// Signed in without a shop.
+router.post(routes.join, requireAuth, forms.shop.InviteToken.validate, ShopController.join());
+
+// Partners. The demo never makes a real invite: signing up with one skips the
+// admin's approval, so a demo link would let anyone in without it.
+router.get(routes.shop, requireAuth, requireShopMember, ShopController.get());
+router.post(routes.invite, requireAuth, requireShopMember, blockDemo, ShopController.createInvite());
+router.delete(routes.invite, requireAuth, requireShopMember, ShopController.cancelInvite());
+
+export default router;

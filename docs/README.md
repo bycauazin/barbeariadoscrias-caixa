@@ -1,0 +1,11 @@
+# docs
+
+Documentação do projeto que não mora junto do código.
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): regras de negócio, modelo de dados, escopos (individual × barbearia), segurança e
+  decisões de arquitetura. Comece por aqui.
+- [SECURITY-REVIEW-ETAPA1.md](SECURITY-REVIEW-ETAPA1.md): revisão de segurança da etapa 1 (achados, correções, o que foi
+  conferido e o que fica para a etapa 4).
+
+O mapa de cada app fica no README dele: [../caixa-back/README.md](../caixa-back/README.md) e
+[../caixa-front/README.md](../caixa-front/README.md).

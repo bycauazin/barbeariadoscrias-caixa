@@ -1,0 +1,581 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "tailwindcss";
+
+/*
+ * Barbearia dos Crias — visual system (approved palette page: see docs/ARCHITECTURE.md → Identidade visual)
+ * A neighbourhood barbershop, modern: bone paper, graphite, and the red of the barber pole.
+ * 60-30-10: bone/graphite base (60%) · graphite/bone text and structure (30%) · pole red on the main
+ * buttons and active states (10%, white text on it in both themes).
+ * Pole blue marks only what is SHARED between partners (contas da barbearia, mural).
+ * Money has its own tokens, never the accent red: --pos (te devem, quitado) and --neg (você deve).
+ * Every color is a token here, exposed to Tailwind by @theme inline: no loose hex in components
+ * (exceptions: the QR code, black on white to scan well).
+ * Contrast checked (WCAG AA) in both themes; the dark accent, the dark blue text and the field
+ * borders were adjusted for it. <html data-theme> is "light" or "dark".
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f2ea; /* osso, 60% */
+  --paper: #fffdf9; /* cards */
+  --paper-2: #fffdf9; /* fields */
+  --sunk: #ede7db;
+  --ink: #1c1b19; /* grafite, 30% */
+  --ink-2: #2e2c29;
+  --muted: #4b4740;
+  --faint: #6b665d; /* 5.1:1 on bg */
+  --rule: #e2dbcd; /* dividers (decorative) */
+  --rule-strong: #cfc6b4;
+  --field: #857b6b; /* borders of things you tap or type in: 3.7:1 */
+
+  --accent: #b3261e; /* vermelho poste, 10%: white text 6.5:1 */
+  --accent-ink: #ffffff;
+  --accent-hover: #9a1f18;
+  --accent-active: #851a14;
+  --accent-text: #b3261e; /* red as text/icon: 5.9:1 on bg */
+  --accent-soft: rgb(179 38 30 / 0.08);
+  --highlight: rgb(179 38 30 / 0.12);
+  --highlight-soft: rgb(179 38 30 / 0.05);
+  --focus-ring: rgb(28 27 25 / 0.45);
+
+  --shared: #1f4e79; /* azul poste: only the shared bills */
+  --shared-ink: #ffffff;
+  --shared-text: #1f4e79; /* 7.8:1 on bg */
+  --shared-soft: #e4ecf3;
+  --pole-red: #b3261e;
+  --pole-blue: #1f4e79;
+  --pole-glass: #fffdf9; /* the barber pole's white stripes: the same in both themes */
+
+  --pos: #1e6b3a; /* te devem / quitado: 5.8:1 */
+  --pos-soft: rgb(30 107 58 / 0.1);
+  --neg: #8a5a00; /* você deve (amber): 5.3:1 */
+  --neg-soft: rgb(138 90 0 / 0.1);
+  --danger: #8e1b3a; /* errors: wine, apart from the accent red */
+  --danger-soft: rgb(142 27 58 / 0.08);
+
+  --overlay: rgb(28 27 25 / 0.5);
+  --shadow: 0 1px 2px rgb(28 27 25 / 0.05);
+  --shadow-lg: 0 18px 48px -20px rgb(28 27 25 / 0.3), 0 1px 3px rgb(28 27 25 / 0.06);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161514; /* grafite base */
+  --paper: #201f1d; /* surface */
+  --paper-2: #262523;
+  --sunk: #111010;
+  --ink: #f6f2ea; /* osso */
+  --ink-2: #e7e1d6;
+  --muted: #c9c2b6;
+  --faint: #9c958a; /* 5.6:1 on paper */
+  --rule: #34322f;
+  --rule-strong: #44423e;
+  --field: #77726a; /* 3.5:1 on paper */
+
+  --accent: #d0423a; /* the PROMPT's #e5534b fails AA with white text (3.7:1); this one is 4.6:1 */
+  --accent-ink: #ffffff;
+  --accent-hover: #b9372f;
+  --accent-active: #a3302a;
+  --accent-text: #f06a62; /* red as text: 5.4:1 on paper */
+  --accent-soft: rgb(240 106 98 / 0.12);
+  --highlight: rgb(240 106 98 / 0.16);
+  --highlight-soft: rgb(240 106 98 / 0.06);
+  --focus-ring: rgb(246 242 234 / 0.55);
+
+  --shared: #1f4e79; /* fills and borders; text on it is osso (7.8:1) */
+  --shared-ink: #f6f2ea;
+  --shared-text: #8db8e3; /* #1f4e79 as text is 2.1:1 on graphite */
+  --shared-soft: #18242f;
+  --pole-red: #b3261e;
+  --pole-blue: #1f4e79;
+  --pole-glass: #fffdf9;
+
+  --pos: #5bc98a;
+  --pos-soft: rgb(91 201 138 / 0.12);
+  --neg: #f2b84b;
+  --neg-soft: rgb(242 184 75 / 0.12);
+  --danger: #ff8a9e;
+  --danger-soft: rgb(255 138 158 / 0.1);
+
+  --overlay: rgb(8 8 7 / 0.66);
+  --shadow: none;
+  --shadow-lg: 0 24px 60px -24px rgb(0 0 0 / 0.8);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+
+  --color-bg: var(--bg);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-active: var(--accent-active);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-brand: var(--accent-text);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-shared: var(--shared);
+  --color-shared-ink: var(--shared-ink);
+  --color-shared-text: var(--shared-text);
+  --color-shared-soft: var(--shared-soft);
+  --color-pos: var(--pos);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-overlay: var(--overlay);
+
+  /* names kept from the Cacau screens (states, notices) */
+  --color-paid: var(--pos);
+  --color-paid-soft: var(--pos-soft);
+  --color-late: var(--danger);
+  --color-late-soft: var(--danger-soft);
+  --color-warn: var(--neg);
+  --color-warn-soft: var(--neg-soft);
+  --color-fg: var(--ink);
+  --color-surface: var(--paper);
+  --color-surface-2: var(--paper-2);
+  --color-surface-hover: var(--sunk);
+  --color-subtle: var(--faint);
+  --color-line: var(--rule);
+  --color-line-strong: var(--field);
+  --color-accent-fg: var(--accent-ink);
+  --color-positive: var(--pos);
+  --color-positive-soft: var(--pos-soft);
+  --color-negative: var(--danger);
+  --color-negative-soft: var(--danger-soft);
+  --color-warning: var(--neg);
+  --color-warning-soft: var(--neg-soft);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --shadow-paper: var(--shadow);
+  --shadow-lg: var(--shadow-lg);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  ::selection {
+    background: var(--highlight);
+    color: var(--ink);
+  }
+
+  /* Focus: a graphite ring on light, a bone ring on dark (visible on the red button too). */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  /* Tailwind 4 resets buttons to the default arrow: every clickable shows the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* The name, like a shop sign: condensed, bold, uppercase. */
+  .brand-word {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  /* Titles and big numbers: the condensed face, aligned digits. Running text stays Inter. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Amounts: aligned digits. */
+  .num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-weight: 540;
+    letter-spacing: -0.01em;
+  }
+
+  /* Discreet caption above a figure or a column ("Salário", "Valor"…). */
+  .label {
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .label::first-letter {
+    text-transform: uppercase;
+  }
+
+  /* A surface. */
+  .sheet {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+  }
+
+  /* Subtle accent tint behind text. */
+  .marker {
+    background: var(--highlight-soft);
+    border-radius: 4px;
+    padding: 0 0.2em;
+    box-decoration-break: clone;
+  }
+
+  /* Accounting double underline for totals. */
+  .double-rule {
+    border-bottom: 3px double var(--rule-strong);
+    padding-bottom: 2px;
+  }
+
+  /* Legacy helper kept for older screens. */
+  .eyebrow {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  /* Arrow that slides on hover of its link. */
+  .nudge-arrow {
+    display: inline-block;
+    transition: transform 220ms var(--ease-out-soft);
+  }
+  a:hover > .nudge-arrow,
+  button:hover > .nudge-arrow {
+    transform: translateX(3px);
+  }
+}
+
+dialog[open]::backdrop {
+  animation: backdrop-in 220ms ease both;
+}
+
+@layer utilities {
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b95a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
+/* ───────── motion ───────── */
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes slide-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes slide-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The "pago" badge popping in. */
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* Check mark drawing itself. */
+@keyframes draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ink-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Vertical bars grow up from the axis. */
+@keyframes grow-up {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Skeleton: a calm pulse while data loads. */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* Toast: slides up, check draws itself, the bar empties until it closes. */
+@keyframes toast-up {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@keyframes ring-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Page content enters in a short cascade (once, on navigation). */
+.page-enter > * > * {
+  animation: fade-up 420ms var(--ease-out-soft) backwards;
+}
+.page-enter > * > *:nth-child(2) { animation-delay: 50ms; }
+.page-enter > * > *:nth-child(3) { animation-delay: 100ms; }
+.page-enter > * > *:nth-child(4) { animation-delay: 150ms; }
+.page-enter > * > *:nth-child(n + 5) { animation-delay: 200ms; }
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A row that was just paid flashes green once. */
+@keyframes paid-flash {
+  0% { background-color: var(--paid-soft); }
+  100% { background-color: transparent; }
+}
+
+@keyframes grow-up {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Expanding panel (first steps). */
+@keyframes open-down {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.stagger > * {
+  /* backwards (not both): a finished animation must not leave a stacking context,
+     or the next row paints over an open menu. */
+  animation: fade-up 380ms var(--ease-out-soft) backwards;
+}
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 35ms; }
+.stagger > *:nth-child(3) { animation-delay: 70ms; }
+.stagger > *:nth-child(4) { animation-delay: 105ms; }
+.stagger > *:nth-child(5) { animation-delay: 140ms; }
+.stagger > *:nth-child(n + 6) { animation-delay: 175ms; }
+
+/* A report window's blocks rise in one after the other, softly. */
+.report-in > * {
+  animation: report-rise 520ms var(--ease-out-soft) backwards;
+}
+.report-in > *:nth-child(2) { animation-delay: 60ms; }
+.report-in > *:nth-child(3) { animation-delay: 120ms; }
+.report-in > *:nth-child(4) { animation-delay: 180ms; }
+.report-in > *:nth-child(5) { animation-delay: 240ms; }
+.report-in > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+@keyframes report-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Section headers inside sheets ("A pagar", "Contas fixas", groups…):
+ * a solid band with a strong title. Unlayered on purpose so the title
+ * always wins over utility colors.
+ */
+.section-head {
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: var(--sunk);
+}
+/* Phones: fields at 16px, or iOS Safari zooms in on every tap into a field (the dialogs
+   then jump around while typing). Unlayered so it wins over text-sm on the fields. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* An open dialog freezes the page behind it (no scroll chaining dragging the sheet). */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Group headers in lists: a small red detail. */
+.section-head .label {
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Dialog fields come in one after another when the dialog opens. */
+dialog[open] form > * {
+  animation: fade-up 320ms var(--ease-out-soft) backwards;
+}
+dialog[open] form > *:nth-child(2) { animation-delay: 40ms; }
+dialog[open] form > *:nth-child(3) { animation-delay: 80ms; }
+dialog[open] form > *:nth-child(4) { animation-delay: 120ms; }
+dialog[open] form > *:nth-child(5) { animation-delay: 160ms; }
+dialog[open] form > *:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Press ripple (see ripple() in Button). */
+.ripple {
+  position: absolute;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.16;
+  transform: scale(0);
+  pointer-events: none;
+  animation: ripple 560ms ease-out forwards;
+}
+@keyframes ripple {
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+/* Small pulsing dot before "atrasada". */
+.late-dot {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 9999px;
+  background: var(--late);
+  vertical-align: 1px;
+}
+.late-dot::after {
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: var(--late);
+  opacity: 0.35;
+  content: "";
+  animation: late-ping 1.8s ease-out infinite;
+}
+@keyframes late-ping {
+  from { transform: scale(0.6); opacity: 0.45; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+
+/* Edge draws its own eye on password fields; PasswordInput already has one. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+
+/* Landing: the hero enters once on load (text first, then the phone). Rests at once with reduced motion. */
+.enter > * {
+  animation: fade-up 620ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.enter > :nth-child(2) {
+  animation-delay: 140ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter > * {
+    animation: none;
+  }
+}
