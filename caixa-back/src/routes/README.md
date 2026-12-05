@@ -29,4 +29,7 @@ Definição das rotas HTTP (Express Router): URL + método → cadeia de middlew
 | `admin.ts` | admin da plataforma (`requireAdmin`) |
 | `shop.ts` | prévia do convite (pública), entrar com convite, ver a barbearia, gerar/cancelar convite |
 | `history.ts` | Histórico e desfazer |
-| `shopData.ts` | o que altera dados da barbearia (vai para o Histórico); cada etapa acrescenta seus routers aqui |
+| `shop.ts` (cont.) | `GET /onboarding`, `POST /shop/leave` |
+| `telegram.ts` | vínculo do Telegram da própria conta (o webhook fica em `app.ts`, fora de `/api/v1`) |
+| `shopData.ts`, `services.ts`, `appointments.ts` | dados da barbearia, serviços, atendimentos, clientes e relatórios (depois de `recordHistory`) |
+| `sharedBills.ts` | contas da barbearia `/shared/*` (depois de `recordHistory`: o mural é o Histórico) |

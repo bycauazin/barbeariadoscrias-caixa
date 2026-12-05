@@ -1,5 +1,6 @@
 import { History, Undo2 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { PageHeader } from "@/components/ui/Layout";
@@ -14,10 +15,11 @@ import type { HistoryItem, HistoryList, UndoAnswer } from "@/types/api";
 const DAY = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" });
 const TIME = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
-type Which = "me" | "shop";
+type Which = "me" | "shop" | "bills";
 const SCOPES: readonly { key: Which; label: string; description: string }[] = [
   { key: "me", label: "Minhas", description: "Só você vê: seus atendimentos e clientes." },
   { key: "shop", label: "Da barbearia", description: "Os sócios veem: serviços, contas da barbearia e dados da barbearia. Só quem fez desfaz." },
+  { key: "bills", label: "Mural", description: "Só as contas da barbearia: o que cada sócio lançou, pagou ou acertou. Os dois veem tudo; só o autor desfaz." },
 ];
 
 /**
@@ -29,7 +31,10 @@ const SCOPES: readonly { key: Which; label: string; description: string }[] = [
  */
 export function HistorySettings() {
   const toast = useToast();
-  const [scope, setScope] = useState<Which>("me");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("aba");
+  const scope: Which = tab === "mural" ? "bills" : tab === "barbearia" ? "shop" : "me";
+  const setScope = (next: Which) => setParams(next === "me" ? {} : { aba: next === "bills" ? "mural" : "barbearia" }, { replace: true });
   const { data, error, loading, reload } = useApi<HistoryList>(`/history?scope=${scope}`);
   const [confirm, setConfirm] = useState<{ action: HistoryItem; fromHere: boolean } | null>(null);
   const [busy, setBusy] = useState(false);

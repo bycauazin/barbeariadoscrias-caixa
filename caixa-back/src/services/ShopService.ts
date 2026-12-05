@@ -11,6 +11,9 @@ import type { Scope } from "../shared/scope.ts";
 import { INVITE_MAX_PER_IP, INVITE_TTL_DAYS, INVITE_WINDOW_MINUTES, SHOP_MAX_MEMBERS } from "../shared/constants.ts";
 import { AppError, ConflictError, isUniqueViolation } from "../shared/errors.ts";
 import AuditService from "./AuditService.ts";
+import TelegramDao from "../daos/TelegramDao.ts";
+import SharedBillsService from "./SharedBillsService.ts";
+import { unsettled } from "./UserService.ts";
 import logger from "./logger.ts";
 import { appLink } from "./mail/templates.ts";
 import * as mails from "./mail/templates.ts";
@@ -178,6 +181,23 @@ class ShopService {
     await UserDao.updateById(user.id, { pendingShopName: null, pendingShopCity: null }, options);
     await AuditService.record({ userId: user.id, shopId: shop.id, action: "shop.created", entityType: "shop", entityId: shop.id }, options);
     return shop;
+  }
+
+  /**
+   * "Sair da barbearia": only with the balance between partners at zero.
+   * The partner's own appointments stay with the shop they were made in (no
+   * one else sees them). The last partner to leave takes the shop with them.
+   */
+  async leave(scope: Scope): Promise<void> {
+    await withTransaction(async (tx) => {
+      await ShopDao.lock(scope.shopId, { tx });
+      if ((await SharedBillsService.myNet(scope, tx)) !== 0) throw unsettled();
+      const { count } = await ShopMemberDao.leave(scope.shopId, scope.userId, { tx });
+      if (count !== 1) throw new ConflictError("Você não faz mais parte desta barbearia.");
+      await TelegramDao.deleteAllDrafts(scope.userId, { tx });
+      await AuditService.record({ userId: scope.userId, shopId: scope.shopId, action: "shop.member_left", entityType: "shop", entityId: scope.shopId }, { tx });
+      if ((await ShopMemberDao.countActive(scope.shopId, { tx })) === 0) await ShopDao.deleteById(scope.shopId, { tx });
+    });
   }
 
   sendInBackground(to: string, message: mails.MailContent): void {

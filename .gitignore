@@ -21,3 +21,10 @@ Thumbs.db
 # design checks (screenshots, Chrome profiles)
 .taste-skill/
 static_analysis_semgrep_*/
+
+# browser tests (Playwright)
+e2e/test-results/
+e2e/playwright-report/
+
+# database backups (personal data: never in git)
+backups/

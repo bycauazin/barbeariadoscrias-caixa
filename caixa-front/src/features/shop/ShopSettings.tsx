@@ -1,5 +1,6 @@
 import { Copy, Link2, Store, UserRound, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -210,12 +211,60 @@ export function ShopSettings() {
             </ul>
           </Card>
           <InviteCard shop={shop} onChanged={reload} demo={user.demo} />
-          <p className="flex items-start gap-2 text-[13px] text-muted">
-            <Store className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Ninguém remove o outro sócio. Sair da barbearia vai ser possível com as contas entre vocês acertadas.
-          </p>
+          <LeaveCard demo={user.demo} />
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * "Sair da barbearia": only with your balance in Contas da barbearia at zero
+ * (the API refuses otherwise and says so). Your appointments stay yours in
+ * the history of the shop; the last partner to leave closes the shop.
+ */
+function LeaveCard({ demo }: { demo: boolean }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { setUser } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function leave() {
+    setBusy(true);
+    try {
+      await api("/shop/leave", { method: "POST" });
+      setUser((u) => (u ? { ...u, shop: null } : u));
+      toast.success("Você saiu da barbearia.");
+      navigate("/hoje", { replace: true });
+    } catch (error) {
+      toast.error((error as ApiError).message);
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Sair da barbearia"
+        description="Ninguém remove o outro sócio: quem quiser sai. Só dá para sair com as contas da barbearia acertadas (saldo zero)."
+        actions={
+          <Button variant="danger-ghost" size="sm" disabled={demo} onClick={() => setOpen(true)}>
+            <Store className="size-4" aria-hidden /> Sair
+          </Button>
+        }
+      />
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={leave}
+        loading={busy}
+        confirmLabel="Sair da barbearia"
+        title="Sair desta barbearia?"
+        description="Você perde o acesso aos dados dela e às contas da barbearia. Para voltar, só com um convite novo de um sócio."
+      />
+    </Card>
   );
 }

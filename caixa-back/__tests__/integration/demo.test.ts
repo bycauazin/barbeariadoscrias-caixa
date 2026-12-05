@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+﻿import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/database/prisma.ts";
@@ -44,6 +44,17 @@ describe("demonstration accounts", () => {
     expect(clients.map((c: { name: string }) => c.name)).toContain("Caio");
     expect(clients.map((c: { name: string }) => c.name)).not.toContain("Leandro"); // the partner's client
     expect((await agent.get("/api/v1/history")).body.data).toEqual([]); // the demo's own data is nobody's action
+
+    // Contas da barbearia: fixed bills, a balance between the two, and a mural; the settled expense stays frozen.
+    const shared = (await agent.get("/api/v1/shared")).body.data;
+    expect(shared.bills.map((b: { name: string }) => b.name)).toEqual(expect.arrayContaining(["Aluguel", "Internet", "Conta de luz"]));
+    expect(shared.balance.myNetCents).toBe(-45675);
+    const mural = (await agent.get("/api/v1/history?scope=bills")).body.data as { id: string; summary: string; canUndo: boolean }[];
+    expect(mural.length).toBe(7);
+    const blades = mural.find((m) => m.summary.startsWith("Lançou Lâminas"));
+    expect((await agent.post(`/api/v1/history/${blades?.id}/undo`).set("Origin", ORIGIN)).status).toBe(409);
+    const cleaning = mural.find((m) => m.summary.startsWith("Lançou Produtos de limpeza"));
+    expect((await agent.post(`/api/v1/history/${cleaning?.id}/undo`).set("Origin", ORIGIN)).status).toBe(200);
   });
 
   it("gives each visitor their own copy, and leaving deletes it", { timeout: 90_000 }, async () => {

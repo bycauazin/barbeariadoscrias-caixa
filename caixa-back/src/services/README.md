@@ -23,13 +23,17 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 | Service | Domínio |
 | --- | --- |
 | `AuthService` | login com rate limit, perfil, troca de senha |
-| `UserService` | criar usuário, excluir conta (histórico individual antes; último sócio leva a barbearia), limpar demonstrações |
-| `ShopService` | barbearia e sócios: ver/editar, convite (HMAC, 7 dias, uso único), prévia, entrar com convite, criar a barbearia na aprovação |
+| `UserService` | criar usuário, excluir conta (só com saldo zero nas contas da barbearia; histórico individual antes; último sócio leva a barbearia), limpar demonstrações |
+| `ShopService` | barbearia e sócios: ver/editar, convite (HMAC, 7 dias, uso único), prévia, entrar com convite, criar a barbearia na aprovação, sair (saldo zero) |
 | `HistoryService` | Histórico com escopos INDIVIDUAL/SHOP: gravar (confere barbearia e dono de cada linha), listar, desfazer (só o autor) |
 | `ServiceService` | lista de serviços da barbearia (nível barbearia): criar, editar, reordenar, apagar ou desativar (se já usado), lista sugerida, aplicar uma tabela de preços (script) |
 | `AppointmentService` | atendimentos (individual): dia com fechamento por forma de pagamento, lançar, editar e excluir (itens antes, para o Histórico), mais usados; cliente criado pelo nome fora do Histórico |
-| `ClientService` | clientes do barbeiro com visitas, gasto e última visita |
-| `demoData.ts` | semanas fictícias da demonstração: serviços sugeridos, clientes e atendimentos de cada sócio fictício |
+| `ClientService` | clientes do barbeiro com visitas, gasto, última visita e "sumido" (> 30 dias) |
+| `SharedBillsService` | Contas da barbearia (nível barbearia): despesas divididas em partes iguais (pagador = sessão), contas fixas do mês, acertos, saldo entre sócios, avisos no Telegram |
+| `ReportService` | relatórios individuais (período, comparação, por serviço/forma/dia, movimento, clientes, lucro) e os totais rápidos do bot |
+| `OnboardingService` | "Primeiros passos" (só fatos sim/não) |
+| [`telegram/`](telegram/README.md) | o bot: vínculo, webhook, regras, leitura com IA, rascunhos, consultas, avisos |
+| `demoData.ts` | semanas fictícias da demonstração: serviços sugeridos, clientes e atendimentos de cada sócio fictício, e as contas da barbearia (gravadas pelo Histórico, para o mural) |
 | `AdminService` | admin da plataforma: contas, barbearias (sem valores), aprovar, excluir |
 | `AccountSecurityService` | aparelhos, 2FA, exportação LGPD, excluir conta |
 | `DemoService` | demonstração: barbearia fictícia com dois sócios fictícios; o visitante entra como um deles. Cada etapa dá dados às telas novas aqui. Teste: [demo.test.ts](../../__tests__/integration/demo.test.ts) |

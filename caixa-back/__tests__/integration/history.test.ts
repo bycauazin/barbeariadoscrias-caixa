@@ -29,6 +29,7 @@ describe("Histórico of the shop", () => {
         author: { name: "Ana Sócia", isMe: false },
         canUndo: false,
         changes: 1,
+        sharedBills: false,
       },
     ]);
     expect((await shopHistory(a))[0]).toMatchObject({ author: { isMe: true }, canUndo: true });

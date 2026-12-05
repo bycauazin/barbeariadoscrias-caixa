@@ -8,7 +8,8 @@ barbeariadoscrias-caixa/
 ├── caixa-back/    API — Node.js + Express + PostgreSQL (Prisma), em TypeScript
 ├── caixa-front/   Interface — React + Vite + Tailwind, em TypeScript
 ├── api/           o Express do caixa-back como função da Vercel
-├── docs/          arquitetura e regras de negócio
+├── e2e/           testes no navegador (Playwright)
+├── docs/          arquitetura, regras de negócio, segurança e backups
 └── PROMPT.md      escopo completo e etapas
 ```
 
@@ -29,19 +30,29 @@ próprio no Neon. As variáveis ficam no painel da Vercel, nunca em arquivo:
 | `AUTH_SECRET` | um segredo **novo**, diferente do de desenvolvimento e dos outros apps |
 | `APP_ORIGIN` | o endereço do site |
 | `MAIL_PROVIDER`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (ou `RESEND_API_KEY`) | envio de e-mails |
+| `TRUST_PROXY` | `"true"` (a Vercel fica na frente; sem isso o limite de tentativas vale para todos juntos) |
 | `SIGNUP_ENABLED` | `"false"` para fechar o cadastro público |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | bot próprio criado no @BotFather (opcional) |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | leitura inteligente do bot (opcional) |
 
 As tabelas vão para o Neon do seu computador: guarde o endereço **direto** do Neon (sem `-pooler`) em
 `caixa-back/.env.production` (o Git ignora), numa linha `DATABASE_URL="..."`, e rode `npm run db:deploy:prod`
 dentro de `caixa-back`. Toda migração nova vai primeiro para o Neon e só depois o código.
 
+Depois do primeiro deploy: `npm run shop:crias:prod` (a Barbearia dos Crias e os sócios), `npm run
+telegram:setup:prod -- https://seu-endereco` (liga o bot ao webhook) e `npm run db:backup:prod` de vez em quando
+([docs/BACKUPS.md](docs/BACKUPS.md)).
+
 ## Status
 
 | Etapa | Escopo | Situação |
 |---|---|---|
-| 1 | Fundação: barbearias, sócios, convite, isolamento, login e segurança, identidade visual | em andamento |
-| 2 | Serviços, atendimentos e tela Hoje (MVP) | feita: falta só publicar junto com a etapa 1 |
-| 3 | Bot do Telegram | |
-| 4 | Contas da barbearia | |
-| 5 | Relatórios e clientes | |
-| 6 | Qualidade e publicação | |
+| 1 | Fundação: barbearias, sócios, convite, isolamento, login e segurança, identidade visual | feita |
+| 2 | Serviços, atendimentos e tela Hoje (MVP) | feita |
+| 3 | Bot do Telegram | feita (falta criar o bot no @BotFather) |
+| 4 | Contas da barbearia | feita |
+| 5 | Relatórios e clientes | feita |
+| 6 | Qualidade e publicação | feita; falta publicar (Vercel + Neon, contas do dono) |
+
+Testes: `npm test` em `caixa-back` (unidade + integração, inclui isolamento por rota), `npm test` em `caixa-front`
+e `npm test` em `e2e` (navegador; antes, uma vez, `npm run install-browser`).

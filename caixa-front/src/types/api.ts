@@ -15,8 +15,12 @@ import type ClientService from "@api/services/ClientService.ts";
 import type HistoryService from "@api/services/HistoryService.ts";
 import type ServiceService from "@api/services/ServiceService.ts";
 import type ShopService from "@api/services/ShopService.ts";
+import type SharedBillsService from "@api/services/SharedBillsService.ts";
+import type ReportService from "@api/services/ReportService.ts";
+import type OnboardingService from "@api/services/OnboardingService.ts";
+import type TelegramService from "@api/services/telegram/TelegramService.ts";
 import type { AppointmentRequest as AppointmentRequestOf } from "@api/forms/appointment/Save.ts";
-import type { PAYMENT_METHODS } from "@api/shared/constants.ts";
+import type { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@api/shared/constants.ts";
 import type ShopUpdate from "@api/forms/shop/Update.ts";
 import type { FormInput } from "@api/forms/BaseForm.ts";
 
@@ -83,3 +87,19 @@ export type AppointmentRequest = AppointmentRequestOf;
 export type HistoryList = Out<typeof HistoryService.list>;
 export type HistoryItem = HistoryList[number];
 export type UndoAnswer = Out<typeof HistoryService.undo>;
+
+// ───────────── Contas da barbearia (shared) ─────────────
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export type SharedOverview = Out<typeof SharedBillsService.overview>;
+export type SharedBalance = Out<typeof SharedBillsService.balance>;
+export type SharedExpense = Out<typeof SharedBillsService.getExpense>;
+export type MonthBill = SharedOverview["bills"][number];
+export type Settlement = SharedOverview["settlements"][number];
+export type FixedBillList = Out<typeof SharedBillsService.allBills>;
+export type FixedBill = FixedBillList[number];
+
+// ───────────── Reports, onboarding, Telegram ─────────────
+export type Report = Out<typeof ReportService.report>;
+export type Onboarding = Out<typeof OnboardingService.status>;
+export type TelegramStatus = Out<typeof TelegramService.status>;
+export type TelegramLink = Out<typeof TelegramService.createLink>;

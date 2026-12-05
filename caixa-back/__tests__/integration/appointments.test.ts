@@ -103,7 +103,7 @@ describe("atendimentos (individual)", () => {
     expect(day.closing.byPayment.find((p: { method: string }) => p.method === "CASH").totalCents).toBe(4500);
 
     const clients = (await a.agent.get("/api/v1/clients")).body.data;
-    expect(clients).toEqual([{ id: first.body.data.client.id, name: "João", visits: 2, totalCents: 11000, lastVisit: today() }]);
+    expect(clients).toEqual([{ id: first.body.data.client.id, name: "João", visits: 2, totalCents: 11000, lastVisit: today(), daysAway: 0, gone: false }]);
     const top = (await a.agent.get("/api/v1/appointments/top-services")).body.data;
     expect(top[0]).toEqual({ serviceId: corte.id, count: 2 });
   });

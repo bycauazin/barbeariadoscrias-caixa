@@ -11,6 +11,7 @@ import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import type { Appointment, AppointmentDay } from "@/types/api";
 import { AppointmentSheet } from "./AppointmentSheet";
+import { Onboarding } from "./Onboarding";
 
 const DAY = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const civil = (date: string) => new Date(`${date}T12:00:00Z`);
@@ -94,6 +95,8 @@ export function TodayPage() {
           </dl>
         </div>
       </div>
+
+      {isToday && <Onboarding />}
 
       {/* The day's list */}
       {error ? (

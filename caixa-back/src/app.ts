@@ -7,6 +7,7 @@ import { csrfProtection } from "./middlewares/csrf.ts";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.ts";
 import { noStore } from "./middlewares/noStore.ts";
 import { apiRateLimit } from "./middlewares/rateLimit.ts";
+import TelegramController from "./controllers/TelegramController.ts";
 import routes from "./routes/index.ts";
 
 /** Builds the Express app without listening (tests drive it with supertest). */
@@ -27,6 +28,8 @@ export function createApp() {
   app.use(cookieParser());
 
   app.get("/api/health", (_req, res) => res.json({ meta: { success: true }, data: { status: "ok" } }));
+  // Telegram's webhook: its own secret header instead of session and CSRF (see TelegramController).
+  app.post("/api/telegram/webhook", TelegramController.webhook());
   app.use("/api/v1", noStore, apiRateLimit, csrfProtection, loadSession, routes);
 
   app.use(notFoundHandler);

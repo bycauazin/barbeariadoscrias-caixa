@@ -46,6 +46,16 @@ const schema = z
     RESEND_API_KEY: z.string().optional(),
     /** Sender shown in the e-mails. Default: "Barbearia dos Crias <GMAIL_USER>" with Gmail. */
     MAIL_FROM: z.string().optional(),
+    /** Telegram bot (@BotFather): its own bot, never the Cacau's or the Routine's. Without the token the bot is off and "Conectar Telegram" says so. */
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
+    /** The bot's @username without the @ (for the t.me link). */
+    TELEGRAM_BOT_USERNAME: z.string().optional(),
+    /** Sent by Telegram in X-Telegram-Bot-Api-Secret-Token on every webhook call (set by `npm run telegram:setup`). */
+    TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+    /** AI that reads what the rules did not understand (optional): Claude. Without it, only the rules. */
+    ANTHROPIC_API_KEY: z.string().optional(),
+    /** Model for that reading (used with effort "low": short, cheap answers). */
+    ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "test" && (!data.AUTH_SECRET || data.AUTH_SECRET.length < 32)) {
@@ -62,6 +72,9 @@ const schema = z
       if (!data.GMAIL_APP_PASSWORD || data.GMAIL_APP_PASSWORD.length !== 16) {
         ctx.addIssue({ code: "custom", path: ["GMAIL_APP_PASSWORD"], message: "the 16-letter app password from myaccount.google.com/apppasswords (not your Gmail password)" });
       }
+    }
+    if (data.TELEGRAM_BOT_TOKEN && (!data.TELEGRAM_BOT_USERNAME || !data.TELEGRAM_WEBHOOK_SECRET || data.TELEGRAM_WEBHOOK_SECRET.length < 32)) {
+      ctx.addIssue({ code: "custom", path: ["TELEGRAM_WEBHOOK_SECRET"], message: "with TELEGRAM_BOT_TOKEN, set TELEGRAM_BOT_USERNAME and a TELEGRAM_WEBHOOK_SECRET of at least 32 characters" });
     }
     if (data.MAIL_PROVIDER === "resend" && !data.RESEND_API_KEY) {
       ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required when MAIL_PROVIDER=resend" });

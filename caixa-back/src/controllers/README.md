@@ -20,3 +20,12 @@ Apenas handlers HTTP: traduzem Request → Service → Response. Controllers sã
 - Arquivo `XyzController.ts`, classe que estende `BaseController` e exporta uma instância (`export default new XyzController()`).
 - Getter `routes` com os caminhos usados pelo arquivo de rota.
 - Cada método retorna o handler: `list() { return async (req, res) => { ... } }`.
+
+| Controller | Rotas |
+| --- | --- |
+| `AuthController`, `SecurityController`, `AdminController` | conta, segurança, admin |
+| `ShopController` | barbearia, convite, sair, primeiros passos (`/onboarding`) |
+| `ServiceController`, `AppointmentController` | serviços; atendimentos, clientes, relatórios (`/reports`) |
+| `SharedBillsController` | `/shared/*`: contas da barbearia |
+| `HistoryController` | Histórico e desfazer |
+| `TelegramController` | `/telegram` e `/telegram/link` (conta) e o webhook `POST /api/telegram/webhook` (segredo no cabeçalho, montado em `app.ts`) |

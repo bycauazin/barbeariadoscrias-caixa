@@ -32,6 +32,20 @@ class ShopMemberDao {
     return (await this.db(options).shopMember.count({ where: { userId } })) > 0;
   }
 
+  /** Every partner the shop ever had (also who left), with the dates, for splitting an expense of a given day. */
+  listAllWithDates(shopId: string, options: DaoOptions = {}) {
+    return this.db(options).shopMember.findMany({
+      where: { shopId },
+      orderBy: { joinedAt: "asc" },
+      select: { joinedAt: true, leftAt: true, user: { select: { id: true, name: true } } },
+    });
+  }
+
+  /** Sets `left_at` on the user's active membership ("sair da barbearia"). */
+  leave(shopId: string, userId: string, options: DaoOptions = {}) {
+    return this.db(options).shopMember.updateMany({ where: { shopId, userId, leftAt: null }, data: { leftAt: new Date() } });
+  }
+
   countActive(shopId: string, options: DaoOptions = {}) {
     return this.db(options).shopMember.count({ where: { shopId, leftAt: null } });
   }

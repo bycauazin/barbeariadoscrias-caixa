@@ -8,6 +8,10 @@ Funções **puras** e reutilizáveis: mesma entrada → mesma saída, sem I/O, s
 | --- | --- |
 | `moneyUtils.ts` | centavos: formatar, interpretar texto, dividir parcelas sem perder centavos |
 | `dateUtils.ts` | datas civis e meses (`AAAA-MM`), "hoje" em America/Sao_Paulo, somar meses sem "somar 30 dias" |
+| `appointmentUtils.ts` | total de um atendimento, fechamento do dia, data e hora locais da barbearia |
+| `splitUtils.ts` | divisão em partes iguais (centavo com quem pagou), saldo entre sócios, simplificação de dívidas |
+| `reportUtils.ts` | períodos e comparação, totais, por serviço/forma/dia, grade dia × hora, melhores e sumidos |
+| `keepAlive.ts` | mantém viva uma tarefa em segundo plano na função serverless |
 
 ## 2. Contrato
 

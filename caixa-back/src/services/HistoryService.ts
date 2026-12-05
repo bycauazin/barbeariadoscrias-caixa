@@ -2,13 +2,19 @@ import type { HistoryAction, HistoryScope, Prisma } from "@prisma/client";
 import HistoryDao from "../daos/HistoryDao.ts";
 import { withTransaction } from "../database/transaction.ts";
 import type { Row, Tx } from "../database/types.ts";
-import { PAYMENT_LABELS } from "../shared/constants.ts";
+import SettlementDao from "../daos/SettlementDao.ts";
+import { EXPENSE_CATEGORY_LABELS, PAYMENT_LABELS } from "../shared/constants.ts";
 import { ConflictError, ForbiddenError, NotFoundError, prismaErrorCode } from "../shared/errors.ts";
-import type { Change, HistoryRow, TrackedModel } from "../shared/history.ts";
+import { SHARED_BILL_MODELS, type Change, type HistoryRow, type TrackedModel } from "../shared/history.ts";
 import type { Scope } from "../shared/scope.ts";
 import { formatBRL } from "../utils/moneyUtils.ts";
 
 const LIST_LIMIT = 60;
+/** "2026-12-04" (or a Date of a civil day, as recorded) → "04/12". */
+const dayMonth = (value: unknown): string => {
+  const iso = new Date(value as string | Date).toISOString();
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+};
 const brDate = (date: Date) =>
   new Date(date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
 
@@ -65,6 +71,49 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
     if (b.paymentMethod !== a.paymentMethod) parts.push(`pagamento de ${PAYMENT_LABELS[b.paymentMethod]} para ${PAYMENT_LABELS[a.paymentMethod]}`);
     return `Editou o atendimento de ${when}${parts.length ? `: ${parts.join(", ")}` : ""}`;
   },
+  // Contas da barbearia (shared): the shop's "mural". A fixed bill's payment first (it is an expense too).
+  (of) => {
+    const change = of("shopExpense")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    if (!row) return null;
+    const parts = of("expenseShare").filter((c) => c.after).length;
+    const split = parts > 1 ? `, dividido entre ${parts}` : "";
+    const what = row.fixedBillId && row.billMonth ? `${row.description} de ${row.billMonth.slice(5, 7)}/${row.billMonth.slice(0, 4)}` : row.description;
+    if (!change.before) return row.fixedBillId ? `Pagou ${what}: ${formatBRL(row.amountCents)}${split}` : `Lançou ${what} (${EXPENSE_CATEGORY_LABELS[row.category]}): ${formatBRL(row.amountCents)}${split}`;
+    if (!change.after) return `Apagou a despesa ${what} de ${dayMonth(row.date)}: ${formatBRL(row.amountCents)}`;
+    const { before: b, after: a } = change;
+    const changes: string[] = [];
+    if (b.amountCents !== a.amountCents) changes.push(`valor de ${formatBRL(b.amountCents)} para ${formatBRL(a.amountCents)}`);
+    if (b.description !== a.description) changes.push(`descrição para “${a.description}”`);
+    if (dayMonth(b.date) !== dayMonth(a.date)) changes.push(`data para ${dayMonth(a.date)}`);
+    if (b.category !== a.category) changes.push(`categoria para ${EXPENSE_CATEGORY_LABELS[a.category]}`);
+    return `Editou a despesa ${a.description}${changes.length ? `: ${changes.join(", ")}` : ""}`;
+  },
+  (of) => {
+    const change = of("settlement")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    if (!row) return null;
+    const text = `${row.fromName} pagou ${formatBRL(row.amountCents)} a ${row.toName} (${PAYMENT_LABELS[row.paymentMethod]})`;
+    if (!change.before) return `Registrou um acerto: ${text}`;
+    if (!change.after) return `Apagou o acerto de ${dayMonth(row.date)}: ${text}`;
+    return `Editou o acerto: ${text}`;
+  },
+  (of) => {
+    const change = of("fixedBill")[0];
+    if (!change) return null;
+    const { before: b, after: a } = change;
+    if (!b && a) return `Cadastrou a conta fixa “${a.name}”: ${formatBRL(a.amountCents)} todo dia ${a.dueDay}`;
+    if (!a && b) return `Apagou a conta fixa “${b.name}”`;
+    if (!a || !b) return null;
+    const parts: string[] = [];
+    if (b.amountCents !== a.amountCents) parts.push(`valor de ${formatBRL(b.amountCents)} para ${formatBRL(a.amountCents)} (daqui pra frente)`);
+    if (b.name !== a.name) parts.push(`nome para “${a.name}”`);
+    if (b.dueDay !== a.dueDay) parts.push(`vencimento para dia ${a.dueDay}`);
+    if (b.active !== a.active) return a.active ? `Reativou a conta fixa “${a.name}”` : `Encerrou a conta fixa “${a.name}”`;
+    return `Editou a conta fixa “${a.name}”${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  },
   // Serviços (shop): every partner reads these in the shop's history.
   (of) => {
     const changes = of("service");
@@ -117,7 +166,8 @@ class HistoryService {
     }
     const summary = this.describe(changes);
     const json = JSON.parse(JSON.stringify(changes)) as Prisma.InputJsonValue;
-    const row = await HistoryDao.create({ scope, userId, shopId, authorName, summary, changes: json });
+    const sharedBills = scope === "SHOP" && changes.some((c) => SHARED_BILL_MODELS.has(c.model));
+    const row = await HistoryDao.create({ scope, userId, shopId, authorName, summary, changes: json, sharedBills });
     return row.id;
   }
 
@@ -134,8 +184,8 @@ class HistoryService {
 
   // ───────────── Reading ─────────────
 
-  async list(scope: Scope, which: "me" | "shop") {
-    const rows = which === "shop" ? await HistoryDao.listShop(scope, LIST_LIMIT) : await HistoryDao.listMine(scope, LIST_LIMIT);
+  async list(scope: Scope, which: "me" | "shop" | "bills") {
+    const rows = which === "me" ? await HistoryDao.listMine(scope, LIST_LIMIT) : await HistoryDao.listShop(scope, LIST_LIMIT, which === "bills");
     return rows.map((r) => ({
       id: r.id,
       scope: r.scope,
@@ -145,6 +195,7 @@ class HistoryService {
       author: { name: r.authorName, isMe: r.userId === scope.userId },
       canUndo: !r.undoneAt && r.userId === scope.userId,
       changes: storedChanges(r).length,
+      sharedBills: r.sharedBills,
     }));
   }
 
@@ -181,6 +232,16 @@ class HistoryService {
             : `Não dá para desfazer: ${blocker.authorName || "outro sócio"} mexeu nos mesmos dados depois (“${blocker.summary}”, ${brDate(blocker.createdAt)}).`,
           { blockedBy: blocker.id },
         );
+      }
+
+      // An expense that already went into a settlement between the partners stays as it is
+      // (the settlement was computed with it): the fix is a new expense or settlement.
+      const settlementsUndoneToo = targets.flatMap((t) => storedChanges(t).filter((c) => c.model === "settlement" && c.before === null).map((c) => c.id));
+      for (const target of targets) {
+        const touchesExpense = storedChanges(target).some((c) => c.model === "shopExpense" && !(c.before === null && c.after === null));
+        if (touchesExpense && (await SettlementDao.existsAfter({ shopId: target.shopId }, target.createdAt, settlementsUndoneToo, { tx }))) {
+          throw new ConflictError("Não dá para desfazer: essa despesa já entrou num acerto entre os sócios. Para corrigir, lance uma nova despesa ou um acerto.");
+        }
       }
 
       try {

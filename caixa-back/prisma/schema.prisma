@@ -75,6 +75,16 @@ model User {
   appointments     Appointment[]
   appointmentItems AppointmentItem[]
 
+  telegram       TelegramLink?
+  telegramDrafts TelegramDraft[]
+
+  expensesPaid     ShopExpense[]  @relation("ExpensePaidBy")
+  expenseShares    ExpenseShare[]
+  fixedBills       FixedBill[]    @relation("FixedBillCreatedBy")
+  settlementsSent  Settlement[]   @relation("SettlementFrom")
+  settlementsGot   Settlement[]   @relation("SettlementTo")
+  settlementsMade  Settlement[]   @relation("SettlementCreatedBy")
+
   @@index([demoExpiresAt])
   @@map("users")
 }
@@ -101,6 +111,8 @@ enum AuthTokenPurpose {
   EMAIL_CHANGE
   /// Password accepted, waiting for the authenticator code (never e-mailed).
   TWO_FACTOR_LOGIN
+  /// "Conectar Telegram": goes in the t.me/<bot>?start=<token> link, used once by the bot.
+  TELEGRAM_LINK
 }
 
 /// One-time recovery codes for two-step verification (when the phone is
@@ -196,6 +208,11 @@ model Shop {
   clients          Client[]
   appointments     Appointment[]
   appointmentItems AppointmentItem[]
+
+  expenses      ShopExpense[]
+  expenseShares ExpenseShare[]
+  fixedBills    FixedBill[]
+  settlements   Settlement[]
 
   @@map("shops")
 }
@@ -346,6 +363,155 @@ model AppointmentItem {
   @@map("appointment_items")
 }
 
+// ─────────────────── Shared bills (stage 4, "Splitwise") ───────────────────
+
+/// Categories of the shop's shared expenses.
+enum ExpenseCategory {
+  RENT
+  BLADES
+  PRODUCTS
+  ELECTRICITY
+  WATER
+  INTERNET
+  CLEANING
+  MAINTENANCE
+  OTHER
+}
+
+/// A shop expense paid by one partner and split in equal parts among the
+/// partners active on its date (shared: every partner sees it, only the one
+/// who paid edits or undoes it). The cents left over by the split stay with
+/// whoever paid. `fixed_bill_id` + `bill_month`: the payment of a fixed bill
+/// ("eu paguei" the rent of a month), at most one per bill and month.
+/// The payer's name is kept for when the account goes (paid_by → null).
+model ShopExpense {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  shopId      String          @map("shop_id") @db.Uuid
+  paidById    String?         @map("paid_by") @db.Uuid
+  paidByName  String          @map("paid_by_name")
+  description String
+  category    ExpenseCategory
+  amountCents Int             @map("amount_cents")
+  date        DateTime        @db.Date
+  fixedBillId String?         @map("fixed_bill_id") @db.Uuid
+  /// "YYYY-MM" of the fixed bill this pays.
+  billMonth   String?         @map("bill_month")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop      Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  paidBy    User?          @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  fixedBill FixedBill?     @relation(fields: [fixedBillId, shopId], references: [id, shopId], onDelete: NoAction)
+  shares    ExpenseShare[]
+
+  @@unique([id, shopId])
+  @@index([shopId, date])
+  @@index([paidById])
+  @@index([fixedBillId])
+  @@map("shop_expenses")
+}
+
+/// Each partner's part of an expense (the payer's included).
+model ExpenseShare {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  shopId     String  @map("shop_id") @db.Uuid
+  expenseId  String  @map("expense_id") @db.Uuid
+  userId     String? @map("user_id") @db.Uuid
+  userName   String  @map("user_name")
+  shareCents Int     @map("share_cents")
+
+  shop    Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  expense ShopExpense @relation(fields: [expenseId, shopId], references: [id, shopId], onDelete: Cascade)
+  user    User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([id, shopId])
+  @@index([shopId, userId])
+  @@index([expenseId])
+  @@map("expense_shares")
+}
+
+/// A monthly bill of the shop (rent, internet…): every month it shows as "a
+/// pagar" until a partner taps "eu paguei", which creates that month's
+/// expense. Changing the amount counts from then on: months already paid keep
+/// their expense. `start_month` "YYYY-MM": the first month it shows.
+model FixedBill {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  shopId      String          @map("shop_id") @db.Uuid
+  name        String
+  category    ExpenseCategory
+  amountCents Int             @map("amount_cents")
+  dueDay      Int             @map("due_day")
+  startMonth  String          @map("start_month")
+  active      Boolean         @default(true)
+  createdById String?         @map("created_by") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdBy User?         @relation("FixedBillCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  payments  ShopExpense[]
+
+  @@unique([id, shopId])
+  @@index([shopId])
+  @@map("fixed_bills")
+}
+
+/// "Acerto": one partner paid another (cuts the balance between them).
+/// Recorded by either of the two; only who recorded it edits or undoes it.
+model Settlement {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  shopId        String        @map("shop_id") @db.Uuid
+  fromUserId    String?       @map("from_user_id") @db.Uuid
+  fromName      String        @map("from_name")
+  toUserId      String?       @map("to_user_id") @db.Uuid
+  toName        String        @map("to_name")
+  amountCents   Int           @map("amount_cents")
+  date          DateTime      @db.Date
+  paymentMethod PaymentMethod @map("payment_method")
+  createdById   String?       @map("created_by") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop      Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  fromUser  User? @relation("SettlementFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUser    User? @relation("SettlementTo", fields: [toUserId], references: [id], onDelete: SetNull)
+  createdBy User? @relation("SettlementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([id, shopId])
+  @@index([shopId, date])
+  @@map("settlements")
+}
+
+// ─────────────────────────── Telegram (stage 3) ───────────────────────────
+
+/// The Telegram chat linked to a user (one each way). Messages from any other chat are ignored.
+model TelegramLink {
+  userId   String   @id @map("user_id") @db.Uuid
+  chatId   BigInt   @unique @map("chat_id")
+  /// Telegram @username when it has one (shown in Configurações).
+  username String?
+  linkedAt DateTime @default(now()) @map("linked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_links")
+}
+
+/// What the bot understood from a message, waiting for "Salvar". Short-lived.
+model TelegramDraft {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  payload   Json
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("telegram_drafts")
+}
+
 // ─────────────────────────── History and audit ───────────────────────────
 
 /// INDIVIDUAL: a barber's own data (seen and undone only by them).
@@ -370,6 +536,8 @@ model HistoryAction {
   summary   String
   /// [{ model, id, before, after }]: before = null → created; after = null → deleted.
   changes   Json
+  /// SHOP actions on the shared bills (expenses, fixed bills, settlements): the shop's "mural".
+  sharedBills Boolean    @default(false) @map("shared_bills")
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   undoneAt  DateTime?    @map("undone_at") @db.Timestamptz(3)
 

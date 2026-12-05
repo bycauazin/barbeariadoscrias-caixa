@@ -7,6 +7,7 @@ import { withTransaction } from "../database/transaction.ts";
 import type { Tx } from "../database/types.ts";
 import { ConflictError, isUniqueViolation } from "../shared/errors.ts";
 import AuditService from "./AuditService.ts";
+import SharedBillsService from "./SharedBillsService.ts";
 import logger from "./logger.ts";
 import PasswordService from "./security/PasswordService.ts";
 
@@ -21,6 +22,10 @@ export type NewUser = {
   demoExpiresAt?: Date | null;
   pendingShop?: { name?: string | undefined; city?: string | undefined } | null;
 };
+
+/** Leaving the shop or deleting the account with money pending between partners. */
+export const unsettled = () =>
+  new ConflictError("Você ainda tem saldo com seus sócios nas contas da barbearia. Façam o acerto (saldo zerado) e tente de novo.");
 
 class UserService {
   /**
@@ -69,12 +74,15 @@ class UserService {
    * refuses to leave it without an owner. If they were the last partner of
    * their shop, the shop goes too (nobody else could ever see it again).
    *
-   * Stage 4 adds: refused while the balance between partners is not zero.
+   * Refused while the user's balance with the other partners is not zero
+   * (they settle first: "Contas da barbearia"). The shared bills they paid
+   * stay for the others, with their name.
    */
   async deleteAccount(userId: string): Promise<void> {
     await withTransaction(async (tx) => {
       const membership = await ShopMemberDao.findActiveByUser(userId, { tx });
       if (membership) await ShopDao.lock(membership.shopId, { tx });
+      if (membership && (await SharedBillsService.myNet({ shopId: membership.shopId, userId }, tx)) !== 0) throw unsettled();
       await tx.historyAction.deleteMany({ where: { userId, scope: "INDIVIDUAL" } });
       await UserDao.deleteById(userId, { tx });
       if (membership && (await ShopMemberDao.countActive(membership.shopId, { tx })) === 0) await ShopDao.deleteById(membership.shopId, { tx });

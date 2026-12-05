@@ -21,6 +21,10 @@ Camada de acesso a dados (Prisma). **Toda** leitura e escrita no banco passa por
 | `ShopDao` | a barbearia (pelo escopo); criar/excluir só na aprovação, na exclusão do último sócio e na demo |
 | `ShopMemberDao` | sócios (vínculo ativo do usuário, lista só com nome) |
 | `ShopInviteDao` | convites (claim condicional decide quem usou) |
-| `HistoryDao` | Histórico: `listMine`, `listShop`, `findVisible` |
+| `HistoryDao` | Histórico: `listMine`, `listShop` (com filtro do mural), `listMineActive` (desfazer do bot), `findVisible` |
+| `ShopExpenseDao`, `ExpenseShareDao` | despesas da barbearia e as partes de cada sócio (`mySharesBetween` sempre com o usuário do escopo) |
+| `FixedBillDao`, `SettlementDao` | contas fixas e acertos entre sócios |
+| `TelegramDao` | vínculo chat ↔ usuário e rascunhos do bot (sempre lidos com o id do dono) |
+| `OnboardingDao` | contagens para "Primeiros passos" (existência, nunca conteúdo) |
 | `UserDataDao` | exportação LGPD (só dados do próprio usuário) |
 | `UserDao`, `SessionDao`, `LoginAttemptDao`, `AuditLogDao`, `AuthTokenDao`, `RecoveryCodeDao`, `RequestCounterDao` | autenticação e auditoria |

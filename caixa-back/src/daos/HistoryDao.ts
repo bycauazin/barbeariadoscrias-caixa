@@ -27,8 +27,18 @@ class HistoryDao {
     return this.db(options).historyAction.findMany({ where: { scope: "INDIVIDUAL", ...memberFilter(scope) }, orderBy: { createdAt: "desc" }, take: limit });
   }
 
-  listShop(scope: Scope, limit: number, options: DaoOptions = {}) {
-    return this.db(options).historyAction.findMany({ where: { scope: "SHOP", ...shopFilter(scope) }, orderBy: { createdAt: "desc" }, take: limit });
+  /** The shop's actions; `billsOnly`: just the shared bills (the "mural"). */
+  listShop(scope: Scope, limit: number, billsOnly = false, options: DaoOptions = {}) {
+    return this.db(options).historyAction.findMany({
+      where: { scope: "SHOP", ...shopFilter(scope), ...(billsOnly ? { sharedBills: true } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+  }
+
+  /** The user's latest individual actions still in effect (the bot's "desfazer"). */
+  listMineActive(scope: Scope, limit: number, options: DaoOptions = {}) {
+    return this.db(options).historyAction.findMany({ where: { scope: "INDIVIDUAL", ...memberFilter(scope), undoneAt: null }, orderBy: { createdAt: "desc" }, take: limit });
   }
 
   /** An action the requester may see: their own individual one, or one of their shop. */

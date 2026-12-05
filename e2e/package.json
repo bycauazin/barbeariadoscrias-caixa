@@ -1,0 +1,13 @@
+{
+  "name": "caixa-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests (Playwright): two partners in two browsers, the demo, the main screens.",
+  "scripts": {
+    "test": "playwright test",
+    "install-browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

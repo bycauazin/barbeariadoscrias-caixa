@@ -4,6 +4,8 @@ Documentação do projeto que não mora junto do código.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): regras de negócio, modelo de dados, escopos (individual × barbearia), segurança e
   decisões de arquitetura. Comece por aqui.
+- [SECURITY-REVIEW-ETAPAS3-6.md](SECURITY-REVIEW-ETAPAS3-6.md): revisão das etapas 3 a 6 (bot, contas, relatórios, E2E).
+- [BACKUPS.md](BACKUPS.md): cópia do banco (`npm run db:backup:prod`) e como restaurar.
 - [SECURITY-REVIEW-ETAPA1.md](SECURITY-REVIEW-ETAPA1.md): revisão de segurança da etapa 1 (achados, correções, o que foi
   conferido e o que fica para a etapa 4).
 

@@ -25,9 +25,16 @@ export const TRACKED_MODELS = new Map([
   ["client", "INDIVIDUAL"],
   ["appointment", "INDIVIDUAL"],
   ["appointmentItem", "INDIVIDUAL"],
+  ["shopExpense", "SHOP"],
+  ["expenseShare", "SHOP"],
+  ["fixedBill", "SHOP"],
+  ["settlement", "SHOP"],
 ] as const satisfies ReadonlyArray<readonly [string, HistoryScope]>);
 
 export type TrackedModel = typeof TRACKED_MODELS extends Map<infer K, unknown> ? K : never;
+
+/** Tables of the shared bills: an action touching them goes to the shop's "mural". */
+export const SHARED_BILL_MODELS: ReadonlySet<TrackedModel> = new Set(["shopExpense", "expenseShare", "fixedBill", "settlement"]);
 
 /** A recorded row, as JSON-able columns. */
 export type HistoryRow = Record<string, unknown> & { id: string };

@@ -1,4 +1,4 @@
-import { History, Scissors, ShieldCheck, Smartphone, Store, UserRound, Users } from "lucide-react";
+import { CalendarClock, History, MessageCircle, Scissors, ShieldCheck, Smartphone, Store, UserRound, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -7,7 +7,9 @@ import { cn } from "@/lib/cn";
 /** Set-up screens: things you register once and touch now and then. */
 const TABS = [
   { to: "/configuracoes/servicos", label: "Serviços", icon: Scissors },
+  { to: "/configuracoes/contas-fixas", label: "Contas fixas", icon: CalendarClock },
   { to: "/configuracoes/barbearia", label: "Barbearia e sócios", icon: Store },
+  { to: "/configuracoes/telegram", label: "Telegram", icon: MessageCircle },
   { to: "/configuracoes/historico", label: "Histórico", icon: History },
   { to: "/configuracoes/perfil", label: "Perfil e senha", icon: UserRound },
   { to: "/configuracoes/seguranca", label: "Segurança e dados", icon: ShieldCheck },

@@ -12,6 +12,7 @@ import ResetPassword from "./auth/ResetPassword.ts";
 import TokenOnly from "./auth/TokenOnly.ts";
 import UpdateProfile from "./auth/UpdateProfile.ts";
 import HistoryList from "./history/List.ts";
+import ReportQuery from "./report/Query.ts";
 import SecurityCode from "./security/Code.ts";
 import SecurityCurrentPassword from "./security/CurrentPassword.ts";
 import SecurityDeleteAccount from "./security/DeleteAccount.ts";
@@ -22,6 +23,7 @@ import InviteToken from "./shop/InviteToken.ts";
 import ShopUpdate from "./shop/Update.ts";
 import { ServiceCreate, ServiceReorder, ServiceUpdate } from "./service/Save.ts";
 import { AppointmentCreate, AppointmentDay, AppointmentUpdate } from "./appointment/Save.ts";
+import { ExpenseCreate, ExpenseUpdate, FixedBillCreate, FixedBillPay, FixedBillUpdate, SettlementCreate, SharedMonth } from "./shared-bills/Save.ts";
 
 const forms = {
   shared: { ById },
@@ -37,6 +39,16 @@ const forms = {
   history: { List: HistoryList },
   service: { Create: ServiceCreate, Update: ServiceUpdate, Reorder: ServiceReorder },
   appointment: { Create: AppointmentCreate, Update: AppointmentUpdate, Day: AppointmentDay },
+  report: { Query: ReportQuery },
+  bills: {
+    Month: SharedMonth,
+    ExpenseCreate,
+    ExpenseUpdate,
+    FixedBillCreate,
+    FixedBillUpdate,
+    FixedBillPay,
+    SettlementCreate,
+  },
 };
 
 export default forms;

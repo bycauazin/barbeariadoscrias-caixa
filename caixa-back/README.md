@@ -54,7 +54,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `src/types/` | `express.d.ts`: `req.auth`, `req.scope`, `req.validated` |
 | `src/shared/` | erros, constantes e captura do Histórico (`history.ts`) |
 | `prisma/` | schema e migrations |
-| `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA |
+| `scripts/` | criar usuário, e-mail de teste, copiar dados, desligar 2FA, bot do Telegram (setup/poll), backup, API dos testes E2E |
 | [`__tests__/`](__tests__/README.md) | unitários e de integração (Vitest + Supertest) |
 
 ## Módulos
@@ -87,6 +87,10 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run shop:crias -- a@x.com b@y.com` | cadastra a Barbearia dos Crias, os sócios que faltarem (senha digitada) e a tabela de preços de 01/12/2026; rodar de novo não duplica. `shop:crias:prod` faz o mesmo no Neon (`.env.production` com `DATABASE_URL` direto e o mesmo `AUTH_SECRET` da Vercel) |
 | `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
 | `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |
+| `npm run telegram:poll` | roda o bot no computador, sem endereço público (tira o webhook) |
+| `npm run telegram:setup -- https://endereco` | registra o webhook (com o segredo) e o menu de comandos; `telegram:setup:prod` lê `.env.production`; `-- --info` só mostra o estado |
+| `npm run db:backup` / `db:backup:prod` | cópia do banco com `pg_dump` em `../backups/` (ver [docs/BACKUPS.md](../docs/BACKUPS.md)) |
+| `npm run e2e:server` | API dos testes no navegador: banco de TESTE limpo e semeado, porta 3399 (o Playwright chama sozinho) |
 | `npm test` | todos os testes (no Windows, rode a partir de `C:\…` com C maiúsculo) |
 | `npm run test:unit` / `test:integration` | só uma parte |
 

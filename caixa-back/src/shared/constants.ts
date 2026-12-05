@@ -3,7 +3,7 @@
  * No imports from other layers, no process.env (see src/shared/README.md).
  * (The Prisma import is types only: it checks the lists match the database enums.)
  */
-import type { PaymentMethod } from "@prisma/client";
+import type { ExpenseCategory, PaymentMethod } from "@prisma/client";
 
 // ───────────── Auth ─────────────
 
@@ -97,3 +97,51 @@ export const APPOINTMENT_NOTE_MAX = 200;
 export const TOP_SERVICES_DAYS = 90;
 /** How far back an appointment can be launched or moved (forgot to launch last week). */
 export const APPOINTMENT_MAX_DAYS_BACK = 400;
+
+// ───────────── Shared bills (stage 4) ─────────────
+
+/** Categories of the shop's shared expenses, in the order the screens show them. */
+export const EXPENSE_CATEGORIES = Object.freeze([
+  "RENT",
+  "BLADES",
+  "PRODUCTS",
+  "ELECTRICITY",
+  "WATER",
+  "INTERNET",
+  "CLEANING",
+  "MAINTENANCE",
+  "OTHER",
+] as const satisfies readonly ExpenseCategory[]);
+export const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> = Object.freeze({
+  RENT: "Aluguel",
+  BLADES: "Lâminas e descartáveis",
+  PRODUCTS: "Produtos",
+  ELECTRICITY: "Luz",
+  WATER: "Água",
+  INTERNET: "Internet",
+  CLEANING: "Limpeza",
+  MAINTENANCE: "Manutenção",
+  OTHER: "Outros",
+});
+export const EXPENSE_DESCRIPTION_MAX = 80;
+export const FIXED_BILL_NAME_MAX = 60;
+/** Fixed bills of a shop. */
+export const FIXED_BILLS_MAX = 40;
+/** How far back a shared expense or a settlement can be dated. */
+export const SHARED_MAX_DAYS_BACK = 400;
+
+// ───────────── Telegram (stage 3) ─────────────
+
+/** "Conectar Telegram" links work for this long, once. */
+export const TELEGRAM_LINK_TTL_MINUTES = 15;
+/** What the bot understood waits this long for "Salvar". */
+export const TELEGRAM_DRAFT_TTL_MINUTES = 30;
+/** AI readings per user per hour (keeps the bill predictable). */
+export const TELEGRAM_AI_PER_HOUR = 20;
+
+// ───────────── Reports (stage 5) ─────────────
+
+/** "Clientes sumidos": no visit for more than this many days. */
+export const CLIENT_GONE_DAYS = 30;
+/** Longest period a report covers. */
+export const REPORT_MAX_DAYS = 400;

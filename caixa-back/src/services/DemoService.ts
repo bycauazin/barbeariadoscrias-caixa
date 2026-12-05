@@ -20,7 +20,7 @@ const demoEmail = () => `demo-${randomBytes(9).toString("base64url").toLowerCase
  * built through the same services as the real app so every rule holds. A copy
  * is deleted when the visitor leaves it or after DEMO_LIFETIME_HOURS.
  * It comes with the suggested service list and three weeks of appointments
- * for each partner (demoData.js); the shared bills come with stage 4.
+ * for each partner, and the shop's shared bills (demoData.ts).
  */
 class DemoService {
   isDemo(user: { demoExpiresAt: Date | null } | null | undefined): boolean {
@@ -65,7 +65,10 @@ class DemoService {
       const shop = await ShopDao.create({ name: DEMO_SHOP.name, city: DEMO_SHOP.city }, { tx });
       await ShopMemberDao.create(shop.id, visitor.id, { tx });
       await ShopMemberDao.create(shop.id, partner.id, { tx });
-      await fillDemoShop(tx, shop, [visitor.id, partner.id]);
+      await fillDemoShop(tx, shop, [
+        { id: visitor.id, name: DEMO_NAME },
+        { id: partner.id, name: DEMO_PARTNER_NAME },
+      ]);
       await UserDao.updateById(visitor.id, { onboardingCompletedAt: new Date() }, { tx });
     });
     return visitor.id;

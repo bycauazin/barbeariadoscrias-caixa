@@ -21,5 +21,8 @@ router.post(routes.join, requireAuth, forms.shop.InviteToken.validate, ShopContr
 router.get(routes.shop, requireAuth, requireShopMember, ShopController.get());
 router.post(routes.invite, requireAuth, requireShopMember, blockDemo, ShopController.createInvite());
 router.delete(routes.invite, requireAuth, requireShopMember, ShopController.cancelInvite());
+router.get(routes.onboarding, requireAuth, requireShopMember, ShopController.onboarding());
+// Not in the Histórico (membership, like invites): audit log only.
+router.post(routes.leave, requireAuth, requireShopMember, blockDemo, ShopController.leave());
 
 export default router;

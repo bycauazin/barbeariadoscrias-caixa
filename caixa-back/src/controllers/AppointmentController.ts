@@ -1,12 +1,13 @@
 import forms from "../forms/index.ts";
 import AppointmentService from "../services/AppointmentService.ts";
 import ClientService from "../services/ClientService.ts";
+import ReportService from "../services/ReportService.ts";
 import { BaseController, type Handler } from "./BaseController.ts";
 
 /** Atendimentos and clientes: the barber's own (individual) data. */
 class AppointmentController extends BaseController {
   get routes() {
-    return { base: "/appointments", byId: "/appointments/:id", topServices: "/appointments/top-services", clients: "/clients" };
+    return { base: "/appointments", byId: "/appointments/:id", topServices: "/appointments/top-services", clients: "/clients", reports: "/reports" };
   }
 
   day(): Handler {
@@ -44,6 +45,12 @@ class AppointmentController extends BaseController {
   topServices(): Handler {
     return async (req, res) => {
       this.ok(res, await AppointmentService.topServices(this.scope(req)));
+    };
+  }
+
+  report(): Handler {
+    return async (req, res) => {
+      this.ok(res, await ReportService.report(this.scope(req), this.input(req, forms.report.Query).query));
     };
   }
 

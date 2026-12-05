@@ -30,6 +30,20 @@ class AppointmentDao extends IndividualDao<"appointment"> {
     });
   }
 
+  /** The barber's appointments between two civil dates (inclusive), for the reports. */
+  listBetween(scope: Scope, from: string, to: string, options: DaoOptions = {}) {
+    return this.db(options).appointment.findMany({
+      where: { ...memberFilter(scope), date: { gte: civilDateToDb(from), lte: civilDateToDb(to) } },
+      orderBy: [{ date: "asc" }, { time: "asc" }],
+      select: { date: true, time: true, paymentMethod: true, totalCents: true, clientId: true, items: { select: { serviceId: true, name: true, priceCents: true } } },
+    });
+  }
+
+  /** The barber's latest appointments (the bot's "últimos atendimentos"). */
+  listLatest(scope: Scope, take: number, options: DaoOptions = {}): Promise<AppointmentWithDetails[]> {
+    return this.db(options).appointment.findMany({ where: memberFilter(scope), orderBy: [{ date: "desc" }, { time: "desc" }, { createdAt: "desc" }], take, include: WITH_DETAILS });
+  }
+
   /** Per client of the barber: visits, total spent and the last visit. */
   statsByClient(scope: Scope, options: DaoOptions = {}) {
     return this.db(options).appointment.groupBy({

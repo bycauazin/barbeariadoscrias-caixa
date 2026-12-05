@@ -34,6 +34,9 @@ const router = createBrowserRouter(
           HydrateFallback: LoadingScreen,
           children: [
             { path: "hoje", lazy: page(() => import("@/features/today/TodayPage"), "TodayPage") },
+            { path: "contas", lazy: page(() => import("@/features/bills/BillsPage"), "BillsPage") },
+            { path: "relatorios", lazy: page(() => import("@/features/reports/ReportsPage"), "ReportsPage") },
+            { path: "clientes", lazy: page(() => import("@/features/clients/ClientsPage"), "ClientsPage") },
             // Set-up screens, used once in a while, live under Configurações.
             {
               path: "configuracoes",
@@ -41,6 +44,8 @@ const router = createBrowserRouter(
               children: [
                 { index: true, element: <Navigate to="/configuracoes/servicos" replace /> },
                 { path: "servicos", lazy: page(() => import("@/features/services/ServicesSettings"), "ServicesSettings") },
+                { path: "contas-fixas", lazy: page(() => import("@/features/bills/FixedBillsSettings"), "FixedBillsSettings") },
+                { path: "telegram", lazy: page(() => import("@/features/settings/TelegramSettings"), "TelegramSettings") },
                 { path: "barbearia", lazy: page(() => import("@/features/shop/ShopSettings"), "ShopSettings") },
                 { path: "historico", lazy: page(() => import("@/features/settings/HistorySettings"), "HistorySettings") },
                 { path: "perfil", lazy: page(() => import("@/features/settings/ProfileSettings"), "ProfileSettings") },

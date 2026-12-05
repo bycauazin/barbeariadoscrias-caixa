@@ -9,3 +9,8 @@ process.env.APP_ORIGIN = "http://localhost:5175";
 delete process.env.AUTH_SECRET;
 process.env.MAIL_PROVIDER = "console";
 process.env.SIGNUP_ENABLED = "true";
+// A fake bot: on, so its rules run, but no call ever leaves the machine (telegramApi's test transport).
+process.env.TELEGRAM_BOT_TOKEN = "test-bot-token";
+process.env.TELEGRAM_BOT_USERNAME = "crias_test_bot";
+process.env.TELEGRAM_WEBHOOK_SECRET = "test-webhook-secret-with-at-least-32-characters";
+delete process.env.ANTHROPIC_API_KEY;

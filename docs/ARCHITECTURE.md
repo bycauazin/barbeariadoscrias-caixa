@@ -212,13 +212,81 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.ts` e
   entra pelo script `npm run shop:crias`.
 
+## Bot do Telegram (etapa 3)
+
+- Cada usuário liga o próprio chat em Configurações → Telegram com um link de uso único (`AuthToken`
+  `TELEGRAM_LINK`, 15 minutos, só o HMAC no banco). Um chat é de um usuário (`telegram_links`, `chat_id` único);
+  ligar de novo substitui o vínculo anterior. Grupos são recusados: o caixa de alguém não aparece numa conversa
+  com outras pessoas. Conta sem aprovação, sem e-mail confirmado ou demo vencida não usa o bot.
+- O webhook (`POST /api/telegram/webhook`, fora de `/api/v1`) só aceita quem manda o cabeçalho secreto
+  `X-Telegram-Bot-Api-Secret-Token` (comparação em tempo constante); os outros recebem 404. A atualização é
+  processada antes da resposta (na Vercel a função para depois de responder) e sempre respondida 200, e uma
+  atualização repetida (mesmo `update_id`) é ignorada.
+- O escopo vem do vínculo do chat → `ShopMemberDao.findActiveByUser`, igual ao `requireShopMember`; nada da
+  mensagem escolhe barbearia ou usuário. Rascunhos (`telegram_drafts`, 30 min) são lidos sempre com o id do dono:
+  um botão de rascunho tocado em outro chat é "expirado". "Salvar" apaga o rascunho antes de gravar (quem apagar
+  primeiro salva). Cada gravação passa por `runWithHistory` e vira uma ação do Histórico, com botão "Desfazer".
+- Entendimento: primeiro as regras (`services/telegram/parser.ts`: serviços da lista com apelidos e erros de
+  digitação, valor, forma, cliente, consultas, "paguei…"). Só o que as regras não entendem vai para a leitura com
+  IA (`ai.ts`, opcional, `ANTHROPIC_API_KEY`): o Claude recebe a mensagem e os **nomes** dos serviços (nenhum
+  valor, nenhum dado de outra pessoa), responde num formato fixo (structured output) e a resposta é conferida
+  (serviço fora da lista é descartado). Limite de 20 leituras por usuário por hora. Recusa do modelo ou falha =
+  "não entendi". Nada é salvo sem "Salvar". Padrão do modelo: `claude-opus-5-5` com esforço baixo, trocável em
+  `ANTHROPIC_MODEL`.
+- Consultas mostram só os números do próprio barbeiro (hoje, semana, mês, fechamento, últimos) e, das contas da
+  barbearia, só o saldo que envolve ele. Relatórios e clientes: o bot manda o link da tela.
+- Desenvolvimento: `npm run telegram:poll` (sem endereço público). Produção: `npm run telegram:setup:prod -- https://…`
+  registra o webhook com o segredo e o menu de comandos. Nos testes nada sai da máquina (`setTelegramTransport`).
+
+## Contas da barbearia (etapa 4)
+
+- Tabelas de nível barbearia: `shop_expenses` + `expense_shares`, `fixed_bills`, `settlements` (FKs compostas com
+  `shop_id`, CHECKs de valor > 0, de mês `YYYY-MM`, de acerto entre duas pessoas e um índice único parcial "uma
+  quitação por conta fixa por mês").
+- Despesa: **quem pagou é sempre quem está logado** (ninguém lança no nome do outro). Divisão em partes iguais entre
+  os sócios ativos na data; o centavo que sobra fica com quem pagou (`utils/splitUtils.ts`, testado). Data no futuro
+  ou antes de o pagador entrar é recusada. Só o autor edita ou exclui.
+- Saldo: `netBalances` (pagou − própria parte ± acertos) e `simplifyDebts` (maior devedor → maior credor, como o
+  Splitwise). Acerto: qualquer um dos dois registra ("eu paguei" / "eu recebi"); só o autor desfaz.
+- Coerência: depois que um acerto foi registrado, valor e data das despesas anteriores congelam e desfazer ou excluir
+  essas despesas é recusado ("já entrou num acerto"); a descrição ainda pode ser corrigida.
+- Conta fixa: aparece todo mês como "a pagar"; "Eu paguei" cria a despesa daquele mês (uma por mês). Mudar o valor
+  vale daqui pra frente (o mês pago guarda o dele). Só quem cadastrou muda; se essa pessoa saiu, qualquer sócio.
+  Conta já paga alguma vez é encerrada, não apagada.
+- Mural = Histórico da barbearia filtrado (`history_actions.shared_bills`, `?scope=bills`). Os sócios ligados no
+  Telegram recebem um aviso quando outro lança despesa, paga conta fixa ou registra acerto (em segundo plano; um
+  erro do Telegram não desfaz o lançamento).
+- Sair da barbearia e excluir a conta só com saldo zero. O último sócio a sair apaga a barbearia.
+
+## Relatórios e clientes (etapa 5)
+
+- `GET /reports` (individual): Hoje / 7 dias / Mês / datas livres (até 400 dias), comparação com o período de mesmo
+  tamanho logo antes, faturamento, atendimentos, ticket médio, por serviço, por forma, por dia, movimento dia da
+  semana × hora, melhores clientes, clientes sumidos (> 30 dias) e **lucro = faturamento − a própria parte nas
+  despesas da barbearia**. Tudo filtrado por loja e usuário; as funções puras ficam em `utils/reportUtils.ts`.
+- Gráficos em SVG/CSS próprios (`caixa-front/src/features/reports/charts.tsx`), uma cor só (grafite/osso, escala
+  sequencial) porque todos medem quantidade; cada um tem leitura ao tocar e os números também por escrito (lista ou
+  tabela). Sem biblioteca de gráficos.
+- Clientes: os do próprio barbeiro, com visitas, gasto, última visita, filtro "sumidos" e busca.
+
+## Qualidade e publicação (etapa 6)
+
+- **Primeiros passos** (`GET /onboarding`): serviços, convite, Telegram, primeiro atendimento, primeira conta fixa;
+  só fatos sim/não. Some quando tudo está feito ou o usuário fecha (`PATCH /me { onboardingCompleted: true }`).
+- **Demonstração**: além dos atendimentos, contas fixas, despesas dos dois sócios fictícios e um acerto, gravados
+  pelo Histórico (o mural tem conteúdo e o desfazer funciona como no app).
+- **PWA**: instalável (manifest, ícones, service worker que só guarda o build; `/api` sempre vai à rede).
+- **E2E** (`e2e/`, Playwright): dois sócios e uma barbearia de fora em navegadores separados (isolamento do caixa e
+  despesa compartilhada) e a demonstração. Sobe a própria API no banco de teste (`npm run e2e:server`).
+- **Backups**: [BACKUPS.md](BACKUPS.md). **Segurança**: [SECURITY-REVIEW-ETAPAS3-6.md](SECURITY-REVIEW-ETAPAS3-6.md).
+
 ## Etapas
 
 | Etapa | Escopo | Situação |
 |---|---|---|
-| 1 | Fundação: cópia do Cacau sem finanças, barbearias, sócios, convite, `requireShopMember` e testes de isolamento, login, cadastro com aprovação, 2FA, identidade visual, esqueleto publicado | em andamento |
+| 1 | Fundação: cópia do Cacau sem finanças, barbearias, sócios, convite, `requireShopMember` e testes de isolamento, login, cadastro com aprovação, 2FA, identidade visual | feita; falta publicar |
 | 2 | Serviços, atendimentos e Hoje (MVP), clientes, Histórico individual, script da Barbearia dos Crias | feita (2026-12-04) |
-| 3 | Bot do Telegram | |
-| 4 | Contas da barbearia (Splitwise), mural, sair da barbearia | |
-| 5 | Relatórios e clientes | |
-| 6 | Qualidade e publicação: PWA, demonstração completa, primeiros passos, E2E, backups | |
+| 3 | Bot do Telegram | feita (2026-12-05); falta criar o bot no BotFather |
+| 4 | Contas da barbearia (Splitwise), mural, sair da barbearia | feita (2026-12-05) |
+| 5 | Relatórios e clientes | feita (2026-12-05) |
+| 6 | PWA, demonstração completa, primeiros passos, E2E, backups, revisão de segurança | feita (2026-12-05); falta o deploy (contas do usuário) |
