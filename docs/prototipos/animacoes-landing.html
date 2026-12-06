@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animações da landing · Barbearia dos Crias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Paleta copiada de caixa-front/src/index.css (as cores aprovadas). */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f2ea; --paper: #fffdf9; --sunk: #ede7db;
+  --ink: #1c1b19; --ink-2: #2e2c29; --muted: #4b4740; --faint: #6b665d;
+  --rule: #e2dbcd; --field: #857b6b;
+  --accent: #b3261e; --accent-ink: #fff; --accent-hover: #9a1f18; --accent-text: #b3261e; --accent-soft: rgb(179 38 30 / .08);
+  --shared: #1f4e79; --shared-text: #1f4e79;
+  --pole-red: #b3261e; --pole-blue: #1f4e79; --pole-glass: #fffdf9;
+  --steel: #a7acb1; --steel-edge: #5d6166;
+  --shadow-lg: 0 18px 48px -20px rgb(28 27 25 / .3), 0 1px 3px rgb(28 27 25 / .06);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161514; --paper: #201f1d; --sunk: #111010;
+  --ink: #f6f2ea; --ink-2: #e7e1d6; --muted: #c9c2b6; --faint: #9c958a;
+  --rule: #34322f; --field: #77726a;
+  --accent: #d0423a; --accent-hover: #b9372f; --accent-text: #f06a62; --accent-soft: rgb(240 106 98 / .12);
+  --shared-text: #8db8e3;
+  --steel: #cfd3d7; --steel-edge: #8a8f95;
+  --shadow-lg: 0 24px 60px -24px rgb(0 0 0 / .8);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Inter, system-ui, sans-serif; transition: background-color .3s, color .3s; }
+button { font: inherit; color: inherit; }
+.display { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; text-transform: uppercase; line-height: .95; letter-spacing: .005em; }
+.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px 0 56px; }
+@media (max-width: 700px) { .wrap { padding: 0 16px 0 40px; } }
+
+/* ── Cabeçalho da vitrine ── */
+.top { padding: 72px 0 40px; border-bottom: 1px solid var(--rule); }
+.top .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--accent-text); font-size: 13px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.top .eyebrow::before { content: ""; width: 32px; height: 3px; background: var(--accent); }
+.top h1 { font-size: clamp(44px, 7vw, 92px); margin: 14px 0 18px; max-width: 14ch; }
+.top p { max-width: 62ch; color: var(--ink-2); font-size: 18px; margin: 0 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.legend a { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 550; background: var(--paper); transition: border-color .2s, transform .2s; }
+.legend a:hover { border-color: var(--accent); transform: translateY(-2px); }
+.legend b { color: var(--accent-text); }
+
+section.group { padding: 80px 0; border-bottom: 1px solid var(--rule); }
+.group-head { display: grid; gap: 12px; margin-bottom: 32px; }
+.group-head h2 { font-size: clamp(36px, 5vw, 62px); margin: 0; }
+.group-head p { margin: 0; max-width: 64ch; color: var(--ink-2); font-size: 17px; }
+
+.grid { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+.demo { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.demo-head { display: flex; align-items: flex-start; gap: 12px; }
+.code { flex: none; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 22px; line-height: 1; padding: 7px 10px 6px; border-radius: 6px; background: var(--ink); color: var(--bg); }
+.demo-title { flex: 1; min-width: 0; }
+.demo-title h3 { margin: 0; font-size: 17px; font-weight: 650; }
+.demo-title p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.again { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--field); background: transparent; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.again:hover { background: var(--sunk); }
+
+/* ── Tesoura (SVG montado pelo JS) ── */
+.sc { display: block; width: 100%; height: auto; overflow: visible; }
+.sc .sc-a, .sc .sc-b { transform-box: view-box; transform-origin: 0 0; transform: translate(60px, 30px) rotate(-12deg) translate(-60px, -30px); }
+.sc .sc-b { transform: translate(60px, 30px) rotate(12deg) translate(-60px, -30px); }
+.sc-blade { fill: var(--steel); stroke: var(--steel-edge); stroke-width: .8; stroke-linejoin: round; }
+.sc-shank { fill: none; stroke: var(--pole-red); stroke-width: 5; stroke-linecap: round; }
+.sc-ring { fill: none; stroke: var(--pole-red); stroke-width: 5; }
+.sc-pin { fill: var(--ink); }
+.snip .sc-a { animation: snipA .3s ease-in-out infinite; }
+.snip .sc-b { animation: snipB .3s ease-in-out infinite; }
+@keyframes snipA { 0%, 100% { transform: translate(60px, 30px) rotate(-17deg) translate(-60px, -30px); } 50% { transform: translate(60px, 30px) rotate(-1deg) translate(-60px, -30px); } }
+@keyframes snipB { 0%, 100% { transform: translate(60px, 30px) rotate(17deg) translate(-60px, -30px); } 50% { transform: translate(60px, 30px) rotate(1deg) translate(-60px, -30px); } }
+
+/* Linha pontilhada + corte */
+.cutline { position: relative; height: 40px; }
+.cutline .dots { position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--field); transform: translateY(-1px); }
+.cutline .slit { position: absolute; left: 0; top: 50%; height: 6px; width: 0; transform: translateY(-3px); background: var(--bg); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.cutline .scw { position: absolute; top: 50%; left: 0; width: 64px; transform: translate(-98%, -50%); }
+
+/* ── Mini site dentro dos quadros ── */
+.stage { position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--bg); border: 1px solid var(--rule); container-type: inline-size; isolation: isolate; }
+.mh { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.mh-nav { height: 8cqw; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4cqw; border-bottom: 1px solid var(--rule); font-size: 1.9cqw; font-weight: 650; }
+.mh-brand { display: flex; align-items: center; gap: 1.2cqw; font-family: "Barlow Condensed", sans-serif; font-size: 2.6cqw; letter-spacing: .02em; text-transform: uppercase; }
+.pole-mini { width: 1.6cqw; height: 4cqw; border-radius: .8cqw; background: repeating-linear-gradient(135deg, var(--pole-red) 0 .5cqw, var(--pole-glass) .5cqw 1cqw, var(--pole-blue) 1cqw 1.5cqw, var(--pole-glass) 1.5cqw 2cqw); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.mh-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.8cqw; padding: 0 4cqw; max-width: 64%; position: relative; z-index: 1; }
+.mh-eye { margin: 0; color: var(--accent-text); font-size: 1.6cqw; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.mh-title { margin: 0; font-size: 7.4cqw; }
+.mh-title .ln { display: block; overflow: hidden; padding-bottom: .04em; }
+.mh-title .ln > span { display: block; }
+.mh-title em { font-style: normal; color: var(--accent-text); position: relative; }
+.mh-sub { margin: 0; font-size: 1.9cqw; color: var(--ink-2); max-width: 40ch; }
+.mh-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: .8cqw; background: var(--accent); color: var(--accent-ink); font-size: 1.8cqw; font-weight: 620; padding: 1.3cqw 2.2cqw; border-radius: .5cqw; border: 0; cursor: pointer; }
+.mh-pole { position: absolute; right: 0; top: 8cqw; bottom: 0; width: 34%; background: repeating-linear-gradient(135deg, var(--pole-red) 0 3cqw, var(--pole-glass) 3cqw 6cqw, var(--pole-blue) 6cqw 9cqw, var(--pole-glass) 9cqw 12cqw); -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 40%); }
+
+/* Entrada do conteúdo do mini site (comum às entradas E1, E2, E4) */
+.stage.run .mh-title .ln > span { animation: rise .85s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--d) + var(--i, 0) * .11s); }
+.stage.run .mh-eye { animation: fadeL .6s ease both; animation-delay: calc(var(--d) - .1s); }
+.stage.run .mh-sub, .stage.run .mh-btn { animation: fadeUp .6s ease both; animation-delay: calc(var(--d) + .35s); }
+.stage.run .mh-btn { animation-delay: calc(var(--d) + .5s); }
+.stage.run .mh-pole { animation: poleIn 1.1s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--d) - .2s); }
+@keyframes rise { from { transform: translateY(110%) rotate(3deg); } to { transform: none; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(1.4cqw); } to { opacity: 1; transform: none; } }
+@keyframes fadeL { from { opacity: 0; transform: translateX(-2cqw); } to { opacity: 1; transform: none; } }
+@keyframes poleIn { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+
+/* E1 · Poste girando, cortina sobe */
+.stage[data-e="1"] { --d: 1.75s; }
+.ov { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.ov-pole { background: var(--ink); display: grid; place-items: center; }
+[data-theme="dark"] .ov-pole { background: #0d0c0b; }
+.ov-pole::after { content: ""; position: absolute; left: -10%; width: 120%; top: 100%; height: 9cqw; background: inherit; border-radius: 0 0 50% 50% / 0 0 100% 100%; box-shadow: 0 .6cqw 0 -.2cqw var(--pole-red); }
+.big-pole { width: 5cqw; height: 22cqw; border-radius: 2.5cqw; background: repeating-linear-gradient(135deg, var(--pole-red) 0 1.4cqw, var(--pole-glass) 1.4cqw 2.8cqw, var(--pole-blue) 2.8cqw 4.2cqw, var(--pole-glass) 4.2cqw 5.6cqw); background-size: 100% 7.92cqw; box-shadow: 0 0 0 .5cqw rgb(255 255 255 / .08); }
+.big-pole-cap { position: relative; display: grid; justify-items: center; gap: .5cqw; }
+.big-pole-cap::before, .big-pole-cap::after { content: ""; width: 7cqw; height: 1.6cqw; border-radius: 1cqw; background: #d9d4cb; }
+.ov-pole .pole-word { position: absolute; bottom: 9cqw; left: 0; right: 0; text-align: center; color: #f6f2ea; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 3cqw; letter-spacing: .14em; text-transform: uppercase; opacity: 0; }
+.stage[data-e="1"].run .big-pole { animation: spinStripes .5s linear infinite; }
+.stage[data-e="1"].run .big-pole-cap { animation: capIn .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+.stage[data-e="1"].run .pole-word { animation: fadeUp .5s .45s ease both; }
+.stage[data-e="1"].run .ov-pole { animation: liftUp .8s 1.35s cubic-bezier(.76, 0, .24, 1) both; }
+@keyframes spinStripes { to { background-position: 0 7.92cqw; } }
+@keyframes capIn { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes liftUp { to { transform: translateY(-125%); } }
+
+/* E2 · Corte ao meio */
+.stage[data-e="2"] { --d: 1.45s; }
+.ov-cut .half { position: absolute; left: 0; right: 0; height: 50%; background: var(--ink); }
+[data-theme="dark"] .ov-cut .half { background: #0d0c0b; }
+.ov-cut .half.t { top: 0; }
+.ov-cut .half.b { bottom: 0; }
+.ov-cut .half span { position: absolute; left: 0; right: 0; text-align: center; color: #f6f2ea; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 6cqw; text-transform: uppercase; line-height: 1; }
+.ov-cut .half.t span { bottom: 2.2cqw; }
+.ov-cut .half.b span { top: 2.2cqw; color: rgb(246 242 234 / .5); font-size: 2.2cqw; letter-spacing: .2em; }
+.ov-cut .cutline { position: absolute; left: 0; right: 0; top: 50%; height: 8cqw; transform: translateY(-50%); }
+.ov-cut .cutline .dots { border-color: rgb(246 242 234 / .45); }
+.ov-cut .cutline .slit { background: transparent; border-color: var(--pole-red); }
+.ov-cut .cutline .scw { width: 11cqw; }
+.ov-cut .sc-pin { fill: #f6f2ea; }
+.stage[data-e="2"].run .ov-cut .scw { animation: runX 1s .2s cubic-bezier(.45, 0, .55, 1) both; }
+.stage[data-e="2"].run .ov-cut .slit { animation: growW 1s .2s cubic-bezier(.45, 0, .55, 1) both; }
+.stage[data-e="2"].run .ov-cut .half.t { animation: goUp .75s 1.2s cubic-bezier(.76, 0, .24, 1) both; }
+.stage[data-e="2"].run .ov-cut .half.b { animation: goDown .75s 1.2s cubic-bezier(.76, 0, .24, 1) both; }
+.stage[data-e="2"].run .ov-cut .cutline { animation: fadeOut .2s 1.2s both; }
+@keyframes runX { from { left: 0; } to { left: 112%; } }
+@keyframes growW { from { width: 0; } to { width: 100%; } }
+@keyframes goUp { to { transform: translateY(-102%); } }
+@keyframes goDown { to { transform: translateY(102%); } }
+@keyframes fadeOut { to { opacity: 0; } }
+
+/* E3 · Letreiro: letras caem, risco vermelho */
+.stage[data-e="3"] { --d: .1s; }
+.stage[data-e="3"] .mh-title .ln { overflow: visible; }
+.stage[data-e="3"].run .mh-title .ln > span { animation: none; }
+.stage[data-e="3"] .ch { display: inline-block; white-space: pre; }
+.stage[data-e="3"].run .ch { animation: drop .7s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--c) * 32ms + .15s); }
+.stage[data-e="3"] .mh-title em::after { content: ""; position: absolute; left: 0; right: 0; bottom: .02em; height: .1em; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.stage[data-e="3"].run .mh-title em::after { animation: drawX .5s 1.05s cubic-bezier(.6, 0, .2, 1) both; }
+.stage[data-e="3"].run .mh-eye { animation-delay: 0s; }
+.stage[data-e="3"].run .mh-sub { animation-delay: 1.1s; }
+.stage[data-e="3"].run .mh-btn { animation-delay: 1.25s; }
+.stage[data-e="3"].run .mh-pole { animation: poleSlide 1.4s .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-70%) rotate(-10deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes drawX { to { transform: scaleX(1); } }
+@keyframes poleSlide { from { background-position: 0 -30cqw; opacity: 0; } to { background-position: 0 0; opacity: 1; } }
+
+/* E4 · Faixa do poste varre a tela */
+.stage[data-e="4"] { --d: .95s; }
+.ov-stripes .cover { position: absolute; inset: 0; background: var(--ink); }
+[data-theme="dark"] .ov-stripes .cover { background: #0d0c0b; }
+.ov-stripes .band { position: absolute; top: -20%; bottom: -20%; left: -15%; width: 130%; transform: translateX(-110%) skewX(-12deg); background: repeating-linear-gradient(135deg, var(--pole-red) 0 4cqw, var(--pole-glass) 4cqw 8cqw, var(--pole-blue) 8cqw 12cqw, var(--pole-glass) 12cqw 16cqw); }
+.stage[data-e="4"].run .ov-stripes .band { animation: sweep 1.3s cubic-bezier(.7, 0, .3, 1) both; }
+.stage[data-e="4"].run .ov-stripes .cover { animation: coverOff 1.3s steps(1) both; }
+@keyframes sweep { 0% { transform: translateX(-110%) skewX(-12deg); } 48%, 52% { transform: translateX(0) skewX(-12deg); } 100% { transform: translateX(110%) skewX(-12deg); } }
+@keyframes coverOff { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+/* ── Transições (T) ── */
+.tframe .pg { position: absolute; inset: 0; background: var(--bg); visibility: hidden; }
+.tframe[data-page="a"] .pg-a, .tframe[data-page="b"] .pg-b { visibility: visible; }
+.pg-b { display: flex; flex-direction: column; }
+.login { flex: 1; display: grid; place-items: center; }
+.login-card { width: 46%; display: flex; flex-direction: column; gap: 1.6cqw; padding: 3cqw; border: 1px solid var(--rule); border-radius: 1cqw; background: var(--paper); }
+.login-card h4 { margin: 0; font-size: 5cqw; }
+.field { height: 4.6cqw; border: 1px solid var(--field); border-radius: .6cqw; display: flex; align-items: center; padding: 0 1.4cqw; font-size: 1.7cqw; color: var(--faint); background: var(--bg); }
+.login-card .mh-btn { align-self: stretch; justify-content: center; }
+.back { align-self: center; background: none; border: 0; color: var(--muted); font-size: 1.6cqw; text-decoration: underline; cursor: pointer; padding: .6cqw; }
+.tov { position: absolute; z-index: 6; pointer-events: none; }
+.tov-stripes { top: -20%; bottom: -20%; left: -20%; width: 140%; transform: translateX(-110%) skewX(-12deg); background: repeating-linear-gradient(135deg, var(--pole-red) 0 4cqw, var(--pole-glass) 4cqw 8cqw, var(--pole-blue) 8cqw 12cqw, var(--pole-glass) 12cqw 16cqw); }
+.tov-curtain { left: -10%; width: 120%; top: 0; height: 130%; transform: translateY(100%); background: var(--accent); border-radius: 50% 50% 0 0 / 14% 14% 0 0; }
+.tov-curtain::after { content: ""; position: absolute; left: 0; right: 0; top: 30%; text-align: center; }
+.tov-pole { inset: 0; display: grid; place-items: center; opacity: 0; }
+.tov-pole .big-pole { width: 3cqw; height: 11cqw; border-radius: 1.5cqw; background-size: 100% 7.92cqw; animation: spinStripes .5s linear infinite; }
+.half-clone { position: absolute; inset: 0; z-index: 5; }
+.tcut { position: absolute; left: 0; right: 0; top: 50%; height: 8cqw; transform: translateY(-50%); z-index: 7; }
+.tcut .scw { width: 10cqw; }
+.tcut.go .scw { animation: runX .6s cubic-bezier(.45, 0, .55, 1) both; }
+.tcut.go .slit { animation: growW .6s cubic-bezier(.45, 0, .55, 1) both; }
+.tcut .slit { background: transparent; border-color: var(--accent); }
+
+/* ── Rolagem (S) ── */
+/* S1: pontilhado na lateral da página inteira */
+#s1 { position: fixed; left: 18px; top: 0; height: 100vh; width: 40px; z-index: 40; pointer-events: none; display: none; }
+#s1 .dots { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px dashed var(--field); transform: translateX(-1px); }
+#s1 .slit { position: absolute; left: 50%; top: 0; width: 6px; height: 0; transform: translateX(-3px); background: var(--bg); border-left: 1px solid var(--ink); border-right: 1px solid var(--ink); }
+#s1 .scw { position: absolute; left: 50%; top: 0; width: 46px; transform-origin: 98% 50%; }
+html[data-scroll="s1"] #s1 { display: block; }
+@media (max-width: 700px) { #s1 { left: 6px; } }
+
+/* S5: pontilhado no topo, como barra de progresso */
+#s5 { position: fixed; left: 0; right: 0; top: 0; height: 26px; z-index: 40; pointer-events: none; display: none; }
+#s5 .scw { width: 40px; }
+html[data-scroll="s5"] #s5 { display: block; }
+#s5 .dots { border-top-color: var(--field); }
+
+.scroll-demo { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; margin-bottom: 28px; }
+.mock-sec { padding: 40px 24px; border-radius: 8px; background: var(--bg); }
+.mock-sec h4 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 44px); }
+.mock-sec p { margin: 0; color: var(--ink-2); max-width: 52ch; }
+.mock-sec.dark { background: var(--ink); color: var(--bg); }
+.mock-sec.dark p { color: color-mix(in srgb, var(--bg) 80%, transparent); }
+#s2-line { margin: 26px 0; }
+
+.tall { position: relative; height: 260vh; }
+.sticky { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+.sticky .hint { color: var(--muted); font-size: 14px; }
+.big-head { font-size: clamp(40px, 7vw, 96px); margin: 0; max-width: 14ch; }
+.progress-n { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 18px; color: var(--muted); }
+
+#s4 svg { width: min(720px, 100%); height: auto; overflow: visible; display: block; margin: 0 auto; }
+#s4 .coupon-face { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), filter .5s; transform-box: fill-box; transform-origin: center; }
+#s4.done .coupon-face { transform: translate(10px, -10px) rotate(-2deg); filter: drop-shadow(0 14px 18px rgb(28 27 25 / .25)); }
+
+/* ── Títulos (R) ── */
+.rstage { min-height: 220px; display: grid; align-content: center; padding: 24px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); overflow: hidden; }
+.rhead { font-size: clamp(34px, 4.4vw, 58px); margin: 0; }
+.r1 .ln { display: block; overflow: hidden; padding-bottom: .05em; }
+.r1 .ln > span { display: block; transform: translateY(110%); }
+.r1.in .ln > span { animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * .12s); }
+.r2 mark { background: none; color: inherit; position: relative; z-index: 0; }
+.r2 mark::before { content: ""; position: absolute; z-index: -1; left: -.08em; right: -.08em; top: .12em; bottom: .02em; background: var(--accent); transform: scaleX(0); transform-origin: left; border-radius: .06em; }
+.r2.in mark { animation: toWhite .01s .55s both; }
+.r2.in mark::before { animation: drawX .6s .2s cubic-bezier(.6, 0, .2, 1) both; }
+@keyframes toWhite { to { color: #fff; } }
+.r3 { display: grid; }
+.r3 > span { grid-area: 1 / 1; }
+.r3 .ta { clip-path: inset(0 0 50% 0); }
+.r3 .tb { clip-path: inset(50% 0 0 0); }
+.r3 .seam { grid-area: 1 / 1; align-self: center; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.r3.in .ta { animation: joinA .9s .1s cubic-bezier(.2, .8, .2, 1) both; }
+.r3.in .tb { animation: joinB .9s .1s cubic-bezier(.2, .8, .2, 1) both; }
+.r3.in .seam { animation: seam .9s .1s ease both; }
+@keyframes joinA { from { transform: translateX(-14%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes joinB { from { transform: translateX(14%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes seam { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* ── Botões (B) ── */
+.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 36px 24px; background: var(--bg); border-radius: 8px; border: 1px solid var(--rule); justify-content: center; }
+.btn { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 24px; border: 0; border-radius: 4px; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 620; cursor: pointer; overflow: hidden; transition: transform .2s, background-color .2s, box-shadow .2s; }
+.btn:active { transform: translateY(0) scale(.97); }
+.b1::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(135deg, var(--pole-red) 0 6px, var(--pole-glass) 6px 12px, var(--pole-blue) 12px 18px, var(--pole-glass) 18px 24px); background-size: 34px 100%; transform: translateY(100%); transition: transform .25s; }
+.b1:hover::after { transform: none; animation: stripeRun .6s linear infinite; }
+.b1:hover { background: var(--accent-hover); }
+@keyframes stripeRun { to { background-position: 34px 0; } }
+.b2 .arr { transition: transform .2s; }
+.b2:hover { transform: translateY(-2px); background: var(--accent-hover); box-shadow: var(--shadow-lg); }
+.b2:hover .arr { transform: translateX(4px); }
+.b3 .mini-sc { width: 34px; }
+.b3 .sc-blade { fill: #fff; stroke: none; }
+.b3 .sc-shank, .b3 .sc-ring { stroke: #fff; stroke-width: 4; }
+.b3 .sc-pin { fill: var(--accent); }
+.b3:hover { background: var(--accent-hover); transform: translateY(-2px); }
+.b3:hover .sc-a { animation: snipA .32s ease-in-out infinite; }
+.b3:hover .sc-b { animation: snipB .32s ease-in-out infinite; }
+.b3 .lbl { position: relative; }
+.b3 .lbl::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; border-top: 2px dashed rgb(255 255 255 / .7); transform: scaleX(0); transform-origin: left; transition: transform .35s; }
+.b3:hover .lbl::after { transform: scaleX(1); }
+.b4 { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.b4 .fill { position: absolute; inset: 0; background: var(--ink); clip-path: inset(0 100% 0 0); transition: clip-path .4s cubic-bezier(.6, 0, .2, 1); }
+.b4 .lbl, .b4 .arr { position: relative; transition: color .3s; }
+.b4:hover .fill { clip-path: inset(0 0 0 0); }
+.b4:hover .lbl, .b4:hover .arr { color: var(--bg); }
+
+/* ── Sugestão ── */
+.pick { display: grid; gap: 12px; }
+.pick-row { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: start; padding: 16px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; }
+.pick-row p { margin: 0; color: var(--ink-2); }
+.pick-row b { color: var(--ink); }
+
+/* ── Barra de escolha (fixa) ── */
+.bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: calc(100vw - 24px); padding: 8px 10px; border-radius: 16px; background: color-mix(in srgb, var(--paper) 92%, transparent); border: 1px solid var(--rule); box-shadow: var(--shadow-lg); backdrop-filter: blur(10px); font-size: 13px; }
+.bar .g { display: flex; align-items: center; gap: 4px; }
+.bar .g > span { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.bar button { min-height: 34px; min-width: 38px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; font-weight: 650; font-size: 13px; cursor: pointer; }
+.bar button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+footer.end { padding: 40px 0 140px; color: var(--muted); font-size: 14px; }
+
+/* ── Cursores (C) ── */
+html.cursor-on, html.cursor-on * { cursor: none !important; }
+html.cursor-on input, html.cursor-on textarea { cursor: text !important; }
+.cur { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; opacity: 0; will-change: transform; }
+.cur.on { opacity: 1; }
+#c1-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg); }
+#c1-ring { width: 34px; height: 34px; border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 999px; transition: opacity .2s, border-radius .25s, border-color .2s; }
+#c1-ring.snap { border-color: var(--accent); }
+#c2 { width: 46px; transform-origin: 0 0; }
+#c2 .sc { filter: drop-shadow(0 2px 2px rgb(0 0 0 / .2)); }
+#c3 { width: 34px; height: 34px; margin: -17px 0 0 -17px; transition: width .25s, height .25s, margin .25s; }
+#c3 .ring { position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(var(--pole-red) 0 30deg, var(--pole-glass) 30deg 60deg, var(--pole-blue) 60deg 90deg, var(--pole-glass) 90deg 120deg); -webkit-mask: radial-gradient(circle, transparent calc(50% - 5px), #000 calc(50% - 4px)); mask: radial-gradient(circle, transparent calc(50% - 5px), #000 calc(50% - 4px)); animation: spin 2.4s linear infinite; box-shadow: 0 0 0 1px rgb(0 0 0 / .1); }
+#c3 .core { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ink); }
+#c3.big { width: 60px; height: 60px; margin: -30px 0 0 -30px; }
+#c3.big .ring { animation-duration: .7s; }
+#c3.down { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.c4dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<!-- Indicadores globais de rolagem -->
+<div id="s1" aria-hidden="true"><div class="dots"></div><div class="slit"></div><div class="scw" data-sc></div></div>
+<div id="s5" class="cutline" aria-hidden="true"><div class="dots"></div><div class="slit"></div><div class="scw" data-sc></div></div>
+
+<!-- Cursores -->
+<div id="c1-dot" class="cur" aria-hidden="true"></div>
+<div id="c1-ring" class="cur" aria-hidden="true"></div>
+<div id="c2" class="cur" aria-hidden="true" data-sc></div>
+<div id="c3" class="cur" aria-hidden="true"><span class="ring"></span><span class="core"></span></div>
+<div id="c4" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Barbearia dos Crias · vitrine de animações</p>
+    <h1 class="display">Escolha as animações da landing</h1>
+    <p>Cada animação tem um código. Anote os que gostar (por exemplo: <b>C1, E2, T3, S2, R1, B3</b>) e me mande. As cores são as da marca e todas as opções funcionam no tema claro e no escuro.</p>
+    <p>Use a barra lá embaixo para trocar o cursor, o indicador de rolagem e o tema. No celular não existe cursor; os outros grupos funcionam.</p>
+    <nav class="legend" aria-label="Grupos">
+      <a href="#cursor"><b>C</b> Cursor</a>
+      <a href="#entrada"><b>E</b> Entrada</a>
+      <a href="#transicao"><b>T</b> Troca de página</a>
+      <a href="#rolagem"><b>S</b> Rolagem com tesoura</a>
+      <a href="#titulos"><b>R</b> Títulos</a>
+      <a href="#botoes"><b>B</b> Botões</a>
+      <a href="#sugestao">Minha sugestão</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ───────────── C · Cursor ───────────── -->
+<section class="group" id="cursor">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">C · Cursor</h2>
+      <p>Troque na barra de baixo e passe o mouse pelos botões abaixo e pela página. O cursor só existe no computador; no celular fica o toque normal. Em campos de texto ele volta ao cursor de digitar.</p>
+    </div>
+    <div class="grid">
+      <div class="demo"><div class="demo-head"><span class="code">C1</span><div class="demo-title"><h3>Encaixe</h3><p>Ponto vermelho e um anel que vem atrás. Em cima de um botão, o anel abraça o botão.</p></div><button class="again" data-cursor-pick="c1">Usar este</button></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">C2</span><div class="demo-title"><h3>Tesoura</h3><p>A ponta da tesoura é o cursor. Ela vira para onde o mouse vai, abre em cima de botões e fecha no clique.</p></div><button class="again" data-cursor-pick="c2">Usar este</button></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">C3</span><div class="demo-title"><h3>Anel do poste</h3><p>Um anel com as listras do poste girando. Em cima de botões cresce e gira mais rápido; aperta no clique.</p></div><button class="again" data-cursor-pick="c3">Usar este</button></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">C4</span><div class="demo-title"><h3>Pontilhado</h3><p>Uma fila de pontinhos vermelhos e azuis segue o mouse, como a linha de corte.</p></div><button class="again" data-cursor-pick="c4">Usar este</button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── E · Entrada ───────────── -->
+<section class="group" id="entrada">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">E · Entrada do site</h2>
+      <p>O que acontece quando a pessoa abre a landing. Roda uma vez por visita, e um clique pula. Cada quadro toca sozinho quando aparece na tela; use “Ver de novo” para repetir.</p>
+    </div>
+    <div class="grid">
+      <div class="demo">
+        <div class="demo-head"><span class="code">E1</span><div class="demo-title"><h3>Poste girando</h3><p>O poste aparece no escuro com as listras girando, e a cortina sobe com a borda vermelha.</p></div><button class="again" data-replay>Ver de novo</button></div>
+        <div class="stage" data-e="1" data-auto>
+          <div class="mh" data-mini></div>
+          <div class="ov ov-pole"><div class="big-pole-cap"><div class="big-pole"></div></div><div class="pole-word">Barbearia dos Crias</div></div>
+        </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><span class="code">E2</span><div class="demo-title"><h3>Corte ao meio</h3><p>Uma tesoura corta a tela no pontilhado e as duas metades se abrem, mostrando o site.</p></div><button class="again" data-replay>Ver de novo</button></div>
+        <div class="stage" data-e="2" data-auto>
+          <div class="mh" data-mini></div>
+          <div class="ov ov-cut">
+            <div class="half t"><span>Barbearia dos Crias</span></div>
+            <div class="half b"><span>Caixa dos sócios</span></div>
+            <div class="cutline"><div class="dots"></div><div class="slit"></div><div class="scw" data-sc></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><span class="code">E3</span><div class="demo-title"><h3>Letreiro</h3><p>Sem tela de abertura: as letras do título caem uma a uma, como placa sendo montada, e um risco vermelho passa embaixo de “no meio”.</p></div><button class="again" data-replay>Ver de novo</button></div>
+        <div class="stage" data-e="3" data-auto>
+          <div class="mh" data-mini></div>
+        </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><span class="code">E4</span><div class="demo-title"><h3>Faixa do poste</h3><p>Uma faixa larga com as listras do poste atravessa a tela e leva a cortina junto.</p></div><button class="again" data-replay>Ver de novo</button></div>
+        <div class="stage" data-e="4" data-auto>
+          <div class="mh" data-mini></div>
+          <div class="ov ov-stripes"><div class="cover"></div><div class="band"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── T · Transições ───────────── -->
+<section class="group" id="transicao">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">T · Troca de página</h2>
+      <p>Da landing para a tela de entrar e de volta. Clique em “Entrar” dentro de cada quadro, depois em “Voltar ao início”.</p>
+    </div>
+    <div class="grid">
+      <div class="demo"><div class="demo-head"><span class="code">T1</span><div class="demo-title"><h3>Listras</h3><p>As listras do poste passam pela tela e a página troca por trás delas.</p></div></div><div class="stage tframe" data-t="1" data-page="a"></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">T2</span><div class="demo-title"><h3>Cortina vermelha</h3><p>Uma cortina vermelha de borda curva sobe, cobre a tela e continua subindo.</p></div></div><div class="stage tframe" data-t="2" data-page="a"></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">T3</span><div class="demo-title"><h3>Corte</h3><p>A tesoura corta a página ao meio e as metades se afastam, mostrando a próxima.</p></div></div><div class="stage tframe" data-t="3" data-page="a"></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">T4</span><div class="demo-title"><h3>Discreta</h3><p>A página some para cima, o poste gira um instante e a próxima sobe. Boa para as telas de dentro do app.</p></div></div><div class="stage tframe" data-t="4" data-page="a"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── S · Rolagem ───────────── -->
+<section class="group" id="rolagem">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">S · Rolagem com tesoura</h2>
+      <p><b>S1</b> e <b>S5</b> valem para a página inteira: escolha na barra de baixo e role. <b>S1</b> corta um pontilhado na lateral esquerda conforme você desce; <b>S5</b> é uma barra de progresso pontilhada no topo. <b>S2</b>, <b>S3</b> e <b>S4</b> estão logo abaixo.</p>
+    </div>
+
+    <div class="scroll-demo">
+      <div class="demo-head" style="margin-bottom:14px"><span class="code">S2</span><div class="demo-title"><h3>Corte entre seções</h3><p>Quando o pontilhado aparece na tela, a tesoura corta de um lado a outro, uma vez. Fica entre as seções principais.</p></div><button class="again" id="s2-again">Ver de novo</button></div>
+      <div class="mock-sec"><h4 class="display">O dia inteiro numa tela</h4><p>A lista do dia em ordem de hora, o total e o fechamento por forma de pagamento.</p></div>
+      <div class="cutline" id="s2-line"><div class="dots"></div><div class="slit"></div><div class="scw" data-sc></div></div>
+      <div class="mock-sec dark"><h4 class="display">Seu sócio vê seu nome. O seu dinheiro, não.</h4><p>Faturamento, clientes e relatórios são de quem atendeu.</p></div>
+    </div>
+  </div>
+
+  <div class="tall" id="s3">
+    <div class="sticky"><div class="wrap" style="display:grid;gap:28px">
+      <div class="demo-head"><span class="code">S3</span><div class="demo-title"><h3>Tesoura presa à rolagem</h3><p>A tesoura anda junto com o seu dedo ou com a roda do mouse, abrindo e fechando. Subiu a página, ela volta e o corte se fecha.</p></div></div>
+      <h3 class="display big-head">Três toques e o cliente nem levantou</h3>
+      <div class="cutline" id="s3-line" style="height:56px"><div class="dots"></div><div class="slit"></div><div class="scw" data-sc style="width:84px"></div></div>
+      <span class="progress-n" id="s3-n">0%</span>
+    </div></div>
+  </div>
+
+  <div class="tall" id="s4wrap">
+    <div class="sticky"><div class="wrap" style="display:grid;gap:22px">
+      <div class="demo-head"><span class="code">S4</span><div class="demo-title"><h3>Recorte de cupom</h3><p>A tesoura contorna um cartão pontilhado enquanto você desce. Quando fecha a volta, o cartão se solta. Serve para destacar um preço ou o “Crie sua conta”.</p></div></div>
+      <div id="s4">
+        <svg viewBox="0 0 640 300" aria-hidden="true">
+          <g class="coupon-face">
+            <rect x="20" y="20" width="600" height="260" rx="18" fill="var(--paper)" />
+            <text x="60" y="88" fill="var(--accent-text)" font-family="Inter" font-weight="650" font-size="15" letter-spacing="2">PRIMEIRO CORTE NO CAIXA</text>
+            <text x="58" y="168" fill="var(--ink)" font-family="Barlow Condensed" font-weight="700" font-size="74">ABRA O CAIXA HOJE</text>
+            <text x="60" y="222" fill="var(--muted)" font-family="Inter" font-size="17">Crie a conta, convide o sócio pelo link e lance o primeiro corte.</text>
+          </g>
+          <rect id="s4-path" x="20" y="20" width="600" height="260" rx="18" fill="none" stroke="var(--field)" stroke-width="2" stroke-dasharray="7 7" />
+          <rect id="s4-cut" x="20" y="20" width="600" height="260" rx="18" fill="none" stroke="var(--accent)" stroke-width="2.5" pathLength="1" stroke-dasharray="0 1" />
+          <g id="s4-sc"></g>
+        </svg>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ───────────── R · Títulos ───────────── -->
+<section class="group" id="titulos">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">R · Títulos ao rolar</h2>
+      <p>Como os títulos das seções aparecem quando chegam na tela. Uma vez só, sem ficar piscando. Na landing final eu usaria em poucos títulos, não em todos.</p>
+    </div>
+    <div class="grid">
+      <div class="demo"><div class="demo-head"><span class="code">R1</span><div class="demo-title"><h3>Linhas subindo</h3><p>Cada linha sobe de dentro de uma máscara, uma depois da outra.</p></div><button class="again" data-rreplay>Ver de novo</button></div>
+        <div class="rstage"><h3 class="display rhead r1" data-r><span class="ln" style="--i:0"><span>O fechamento</span></span><span class="ln" style="--i:1"><span>confere com</span></span><span class="ln" style="--i:2"><span>a gaveta</span></span></h3></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">R2</span><div class="demo-title"><h3>Marca-texto</h3><p>O título já está lá; uma tarja vermelha passa atrás da palavra que importa.</p></div><button class="again" data-rreplay>Ver de novo</button></div>
+        <div class="rstage"><h3 class="display rhead r2" data-r>Cada sócio no seu caixa. As contas, <mark>no meio.</mark></h3></div></div>
+      <div class="demo"><div class="demo-head"><span class="code">R3</span><div class="demo-title"><h3>Cortado e emendado</h3><p>O título chega em duas metades desencontradas que se encaixam, com um risco vermelho na emenda.</p></div><button class="again" data-rreplay>Ver de novo</button></div>
+        <div class="rstage"><h3 class="display rhead r3" data-r aria-label="Perguntas de quem divide a barbearia"><span class="ta" aria-hidden="true">Perguntas de quem divide a barbearia</span><span class="tb" aria-hidden="true">Perguntas de quem divide a barbearia</span><span class="seam"></span></h3></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── B · Botões ───────────── -->
+<section class="group" id="botoes">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">B · Botões</h2>
+      <p>Passe o mouse e clique. Todos afundam um pouco no clique.</p>
+    </div>
+    <div class="brow">
+      <button class="btn b1"><span class="code" style="background:#0003;color:#fff;font-size:16px;padding:4px 6px">B1</span> Faixa do poste</button>
+      <button class="btn b2"><span class="code" style="background:#0003;color:#fff;font-size:16px;padding:4px 6px">B2</span> Sobe e a seta anda <span class="arr">→</span></button>
+      <button class="btn b3"><span class="code" style="background:#0003;color:#fff;font-size:16px;padding:4px 6px">B3</span> <span class="lbl">Tesoura cortando</span> <span class="mini-sc" data-sc></span></button>
+      <button class="btn b4"><span class="fill"></span><span class="code" style="position:relative;font-size:16px;padding:4px 6px">B4</span> <span class="lbl">Preenche da esquerda</span> <span class="arr">→</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── Sugestão ───────────── -->
+<section class="group" id="sugestao">
+  <div class="wrap">
+    <div class="group-head">
+      <h2 class="display">Minha sugestão</h2>
+      <p>Um conjunto que conversa entre si, com a tesoura e o pontilhado como assinatura, sem exagerar. Animação demais cansa e deixa o site com cara de modelo pronto.</p>
+    </div>
+    <div class="pick">
+      <div class="pick-row"><span class="code">C1</span><p><b>Encaixe.</b> Ajuda a mirar nos botões e não briga com a tesoura das outras animações. A C2 é divertida, mas cansa em uma página inteira.</p></div>
+      <div class="pick-row"><span class="code">E2</span><p><b>Corte ao meio.</b> Apresenta a tesoura logo de cara, e o resto da página repete a ideia. Uma vez por visita, com clique para pular.</p></div>
+      <div class="pick-row"><span class="code">S2 + S5</span><p><b>Corte entre 2 ou 3 seções</b> e o pontilhado no topo como progresso. A S4 fica bonita no fechamento da página (“Abra o caixa da sua barbearia”).</p></div>
+      <div class="pick-row"><span class="code">T1</span><p><b>Listras</b> da landing para Entrar e Criar conta. Dentro do app, a <b>T4</b>, que é rápida e não atrapalha quem está lançando corte.</p></div>
+      <div class="pick-row"><span class="code">R1</span><p><b>Linhas subindo</b> só nos títulos grandes. A R2 no “no meio.” do topo também combina.</p></div>
+      <div class="pick-row"><span class="code">B3</span><p><b>Tesoura cortando</b> no botão principal e <b>B2</b> nos outros.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="end"><div class="wrap">Na versão final, quem marcou “reduzir movimento” no celular ou no computador vê tudo parado e completo. Aqui na vitrine as animações rodam sempre, para você conseguir ver.</div></footer>
+
+<!-- Barra de escolha -->
+<div class="bar" role="toolbar" aria-label="Opções da vitrine">
+  <div class="g" data-group="cursor"><span>Cursor</span>
+    <button data-v="c1" aria-pressed="true">C1</button><button data-v="c2" aria-pressed="false">C2</button><button data-v="c3" aria-pressed="false">C3</button><button data-v="c4" aria-pressed="false">C4</button><button data-v="none" aria-pressed="false">Normal</button>
+  </div>
+  <div class="g" data-group="scroll"><span>Rolagem</span>
+    <button data-v="s1" aria-pressed="true">S1</button><button data-v="s5" aria-pressed="false">S5</button><button data-v="none" aria-pressed="false">Nenhuma</button>
+  </div>
+  <div class="g" data-group="theme"><span>Tema</span>
+    <button data-v="light" aria-pressed="true">Claro</button><button data-v="dark" aria-pressed="false">Escuro</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const html = document.documentElement;
+
+  // ── Tesoura: duas peças iguais (lâmina + cabo), uma espelhada, girando no pino (60,30). Ponta à direita.
+  const PIECE = '<path class="sc-blade" d="M52 31.6 C70 27.6 94 25.2 118 27.4 C96 30.4 76 33.4 58 34.2 Z"/><path class="sc-shank" d="M60 32 L37 42.5"/><circle class="sc-ring" cx="27" cy="47" r="9.5"/>';
+  const scissors = () => `<svg class="sc" viewBox="0 0 120 60" aria-hidden="true"><g class="sc-b"><g transform="matrix(1 0 0 -1 0 60)">${PIECE}</g></g><g class="sc-a">${PIECE}</g><circle class="sc-pin" cx="60" cy="30" r="2.6"/></svg>`;
+  $$("[data-sc]").forEach((el) => { el.innerHTML = scissors(); });
+  $$(".ov-cut svg").forEach((svg) => svg.classList.add("snip"));
+  const setOpen = (root, deg) => {
+    const a = root.querySelector(".sc-a"), b = root.querySelector(".sc-b");
+    if (a) a.style.transform = `translate(60px, 30px) rotate(${-deg}deg) translate(-60px, -30px)`;
+    if (b) b.style.transform = `translate(60px, 30px) rotate(${deg}deg) translate(-60px, -30px)`;
+  };
+  // Abre e fecha conforme a distância percorrida: a tesoura "corta" enquanto anda.
+  const snipAt = (dist, period = 46) => 2 + 15 * (0.5 + 0.5 * Math.cos((dist / period) * Math.PI * 2));
+
+  // ── Mini site dos quadros
+  const MINI = `
+    <div class="mh-nav"><span class="mh-brand"><span class="pole-mini"></span>Barbearia dos Crias</span><span>Entrar</span></div>
+    <div class="mh-body">
+      <p class="mh-eye">Caixa para barbearia de sócios</p>
+      <h4 class="display mh-title"><span class="ln" style="--i:0"><span>Cada sócio no</span></span><span class="ln" style="--i:1"><span>seu caixa.</span></span><span class="ln" style="--i:2"><span>As contas, <em>no meio.</em></span></span></h4>
+      <p class="mh-sub">Lançar um corte leva 3 toques: serviço, pagamento, Salvar.</p>
+      <span class="mh-btn">Criar conta da barbearia →</span>
+    </div>
+    <div class="mh-pole"></div>`;
+  $$("[data-mini]").forEach((el) => { el.innerHTML = MINI; });
+
+  // E3: quebra o título em letras
+  $$('.stage[data-e="3"] .mh-title .ln > span').forEach((line) => {
+    let c = 0;
+    const walk = (node) => {
+      [...node.childNodes].forEach((n) => {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          [...n.textContent].forEach((ch) => { const s = document.createElement("span"); s.className = "ch"; s.textContent = ch; frag.appendChild(s); });
+          n.replaceWith(frag);
+        } else walk(n);
+      });
+    };
+    walk(line);
+  });
+  let ci = 0;
+  $$('.stage[data-e="3"] .ch').forEach((s) => s.style.setProperty("--c", ci++));
+
+  const replay = (el, cls = "run") => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  // Entradas: tocam quando aparecem; "Ver de novo" repete
+  const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) { replay(e.target, e.target.matches(".stage") ? "run" : "in"); seen.unobserve(e.target); }
+  }), { threshold: 0.6 });
+  $$(".stage[data-auto]").forEach((s) => seen.observe(s));
+  $$("[data-replay]").forEach((b) => b.addEventListener("click", () => replay(b.closest(".demo").querySelector(".stage"))));
+  $$("[data-r]").forEach((h) => seen.observe(h));
+  $$("[data-rreplay]").forEach((b) => b.addEventListener("click", () => replay(b.closest(".demo").querySelector("[data-r]"), "in")));
+
+  // ── Transições
+  const PAGE_A = `<div class="pg pg-a"><div class="mh" style="position:absolute">
+      <div class="mh-nav"><span class="mh-brand"><span class="pole-mini"></span>Barbearia dos Crias</span><button class="mh-btn go" style="font-size:1.7cqw;padding:1cqw 1.8cqw">Entrar</button></div>
+      <div class="mh-body"><p class="mh-eye">Caixa para barbearia de sócios</p><h4 class="display mh-title" style="font-size:6.6cqw">Cada sócio no seu caixa. As contas, <em>no meio.</em></h4><p class="mh-sub">Lançar um corte leva 3 toques.</p></div>
+      <div class="mh-pole"></div></div></div>`;
+  const PAGE_B = `<div class="pg pg-b"><div class="mh-nav"><span class="mh-brand"><span class="pole-mini"></span>Barbearia dos Crias</span><span></span></div>
+      <div class="login"><div class="login-card"><h4 class="display">Entrar</h4><div class="field">E-mail</div><div class="field">Senha</div><span class="mh-btn">Entrar</span><button class="back go">Voltar ao início</button></div></div></div>`;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const EASE_IN = "cubic-bezier(.7,0,.84,0)", EASE_OUT = "cubic-bezier(.16,1,.3,1)", EASE_IO = "cubic-bezier(.76,0,.24,1)";
+
+  $$(".tframe").forEach((frame) => {
+    frame.innerHTML = PAGE_A + PAGE_B;
+    let busy = false;
+    frame.addEventListener("click", async (ev) => {
+      if (!ev.target.closest(".go") || busy) return;
+      busy = true;
+      const from = frame.dataset.page, to = from === "a" ? "b" : "a";
+      const t = frame.dataset.t;
+      try {
+        if (t === "1") {
+          const o = document.createElement("div"); o.className = "tov tov-stripes"; frame.appendChild(o);
+          await o.animate([{ transform: "translateX(-110%) skewX(-12deg)" }, { transform: "translateX(0) skewX(-12deg)" }], { duration: 480, easing: EASE_IN, fill: "forwards" }).finished;
+          frame.dataset.page = to;
+          await o.animate([{ transform: "translateX(0) skewX(-12deg)" }, { transform: "translateX(110%) skewX(-12deg)" }], { duration: 560, easing: EASE_OUT, fill: "forwards" }).finished;
+          o.remove();
+        } else if (t === "2") {
+          const o = document.createElement("div"); o.className = "tov tov-curtain"; frame.appendChild(o);
+          await o.animate([{ transform: "translateY(100%)" }, { transform: "translateY(-10%)" }], { duration: 520, easing: EASE_IN, fill: "forwards" }).finished;
+          frame.dataset.page = to;
+          const nxt = frame.querySelector(`.pg-${to}`);
+          nxt.animate([{ transform: "translateY(4%)" }, { transform: "none" }], { duration: 700, easing: EASE_OUT });
+          await o.animate([{ transform: "translateY(-10%)", borderRadius: "0 0 0 0 / 0 0 0 0" }, { transform: "translateY(-125%)", borderRadius: "0 0 50% 50% / 0 0 14% 14%" }], { duration: 620, easing: EASE_OUT, fill: "forwards" }).finished;
+          o.remove();
+        } else if (t === "3") {
+          const cur = frame.querySelector(`.pg-${from}`);
+          const mk = (clip) => { const c = cur.cloneNode(true); c.classList.add("half-clone"); c.style.visibility = "visible"; c.style.clipPath = clip; frame.appendChild(c); return c; };
+          const top = mk("inset(0 0 50% 0)"), bot = mk("inset(50% 0 0 0)");
+          const line = document.createElement("div"); line.className = "cutline tcut"; line.innerHTML = '<div class="dots"></div><div class="slit"></div><div class="scw">' + scissors() + "</div>";
+          line.querySelector(".scw svg").classList.add("snip");
+          frame.appendChild(line);
+          frame.dataset.page = to;
+          void line.offsetWidth; line.classList.add("go");
+          await wait(640);
+          line.remove();
+          await Promise.all([
+            top.animate([{ transform: "none" }, { transform: "translateY(-55%) rotate(-2deg)" }], { duration: 650, easing: EASE_IO, fill: "forwards" }).finished,
+            bot.animate([{ transform: "none" }, { transform: "translateY(55%) rotate(1.5deg)" }], { duration: 650, easing: EASE_IO, fill: "forwards" }).finished,
+          ]);
+          top.remove(); bot.remove();
+        } else {
+          const cur = frame.querySelector(`.pg-${from}`), nxt = frame.querySelector(`.pg-${to}`);
+          await cur.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-3%)" }], { duration: 220, easing: "ease-in" }).finished;
+          const p = document.createElement("div"); p.className = "tov tov-pole"; p.innerHTML = '<div class="big-pole"></div>'; frame.appendChild(p);
+          frame.dataset.page = to;
+          nxt.style.opacity = 0;
+          await p.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 1 }, { opacity: 0 }], { duration: 420 }).finished;
+          p.remove();
+          nxt.style.opacity = "";
+          await nxt.animate([{ opacity: 0, transform: "translateY(4%)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: EASE_OUT }).finished;
+        }
+      } finally { busy = false; }
+    });
+  });
+
+  // ── Rolagem
+  // S2: corta uma vez quando aparece
+  const s2 = $("#s2-line");
+  const runCut = (line, ms = 1100) => {
+    const scw = line.querySelector(".scw"), slit = line.querySelector(".slit"), svg = scw.querySelector("svg");
+    const W = line.clientWidth; const start = performance.now();
+    const step = (now) => {
+      const t = clamp((now - start) / ms);
+      const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const x = e * W;
+      scw.style.left = x + "px"; slit.style.width = x + "px";
+      setOpen(svg, snipAt(x));
+      if (t < 1) requestAnimationFrame(step);
+      else { scw.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }); }
+    };
+    scw.getAnimations().forEach((a) => a.cancel());
+    requestAnimationFrame(step);
+  };
+  new IntersectionObserver((es, ob) => es.forEach((e) => { if (e.isIntersecting) { runCut(s2); ob.disconnect(); } }), { threshold: 1, rootMargin: "0px 0px -20% 0px" }).observe(s2);
+  $("#s2-again").addEventListener("click", () => runCut(s2));
+
+  const s1 = $("#s1"), s5 = $("#s5"), s3 = $("#s3"), s3line = $("#s3-line"), s3n = $("#s3-n");
+  const s4wrap = $("#s4wrap"), s4 = $("#s4"), s4path = $("#s4-path"), s4cut = $("#s4-cut"), s4sc = $("#s4-sc");
+  s4sc.innerHTML = `<g class="sc" transform="scale(.62) translate(-118 -30)">${scissors().replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g>`;
+  const s4len = s4path.getTotalLength();
+
+  const sectionProgress = (el) => {
+    const r = el.getBoundingClientRect();
+    return clamp(-r.top / (r.height - innerHeight));
+  };
+  const onScroll = () => {
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight, p = clamp(y / max);
+    // S1: vertical, ponta para baixo
+    if (html.dataset.scroll === "s1") {
+      const H = innerHeight, py = 22 + p * (H - 44);
+      const sc = s1.querySelector(".scw");
+      sc.style.transform = `translate(-98%, -50%) translateY(${py}px) rotate(90deg)`;
+      sc.style.transformOrigin = "98% 50%";
+      sc.style.left = "50%"; sc.style.top = "0";
+      s1.querySelector(".slit").style.height = py + "px";
+      setOpen(sc, snipAt(y, 60));
+    }
+    if (html.dataset.scroll === "s5") {
+      const x = p * innerWidth;
+      s5.querySelector(".scw").style.left = x + "px";
+      s5.querySelector(".slit").style.width = x + "px";
+      setOpen(s5, snipAt(y, 60));
+    }
+    // S3
+    const p3 = sectionProgress(s3);
+    const W = s3line.clientWidth, x3 = p3 * W;
+    s3line.querySelector(".scw").style.left = x3 + "px";
+    s3line.querySelector(".slit").style.width = x3 + "px";
+    setOpen(s3line, snipAt(x3, 70));
+    s3n.textContent = Math.round(p3 * 100) + "% cortado";
+    // S4
+    const p4 = clamp(sectionProgress(s4wrap) * 1.15);
+    const L = p4 * s4len;
+    const a = s4path.getPointAtLength(Math.max(0, L - 1)), b = s4path.getPointAtLength(Math.min(s4len, L + 1));
+    const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    const pt = s4path.getPointAtLength(L);
+    s4sc.setAttribute("transform", `translate(${pt.x} ${pt.y}) rotate(${ang})`);
+    s4sc.style.opacity = p4 >= 1 ? 0 : 1;
+    s4cut.setAttribute("stroke-dasharray", `${p4} 1`);
+    setOpen(s4sc, snipAt(L, 40));
+    s4.classList.toggle("done", p4 >= 1);
+  };
+  let ticking = false;
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { onScroll(); ticking = false; }); } }, { passive: true });
+  addEventListener("resize", onScroll);
+
+  // ── Barra
+  const state = { cursor: "c1", scroll: "s1", theme: "light" };
+  html.dataset.scroll = state.scroll;
+  $$(".bar .g").forEach((g) => g.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const key = g.dataset.group; state[key] = b.dataset.v;
+    $$("button", g).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (key === "theme") html.dataset.theme = b.dataset.v;
+    if (key === "scroll") { html.dataset.scroll = b.dataset.v; onScroll(); }
+    if (key === "cursor") setCursor(b.dataset.v);
+  }));
+  $$("[data-cursor-pick]").forEach((b) => b.addEventListener("click", () => {
+    $(`.bar [data-group="cursor"] button[data-v="${b.dataset.cursorPick}"]`).click();
+  }));
+
+  // ── Cursores
+  const fine = matchMedia("(pointer: fine)").matches;
+  const TARGETS = "a, button, summary, [data-cursor], .mh-btn";
+  const dot = $("#c1-dot"), ring = $("#c1-ring"), c2 = $("#c2"), c3 = $("#c3"), c4 = $("#c4");
+  const TRAIL = 12;
+  for (let i = 0; i < TRAIL; i++) {
+    const d = document.createElement("div"); d.className = "cur c4dot";
+    d.style.background = i % 2 ? "var(--pole-blue)" : "var(--pole-red)";
+    d.style.width = d.style.height = (9 - i * 0.45) + "px";
+    c4.appendChild(d);
+  }
+  const trail = $$(".c4dot");
+  const m = { x: -100, y: -100, rx: -100, ry: -100, w: 34, h: 34, has: false, vx: 0, vy: 0, ang: 0, open: 12, down: false, pts: Array.from({ length: TRAIL }, () => ({ x: -100, y: -100 })) };
+  let mode = "c1";
+  function setCursor(v) {
+    mode = v;
+    html.classList.toggle("cursor-on", fine && v !== "none");
+    [dot, ring, c2, c3, ...trail].forEach((el) => el.classList.remove("on"));
+  }
+  setCursor(state.cursor);
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    if (!m.has) { m.rx = e.clientX; m.ry = e.clientY; m.pts.forEach((p) => { p.x = e.clientX; p.y = e.clientY; }); m.has = true; }
+    m.vx = e.clientX - m.x; m.vy = e.clientY - m.y;
+    m.x = e.clientX; m.y = e.clientY;
+  });
+  addEventListener("pointerdown", () => { m.down = true; });
+  addEventListener("pointerup", () => { m.down = false; });
+  document.addEventListener("mouseleave", () => { m.has = false; [dot, ring, c2, c3, ...trail].forEach((el) => el.classList.remove("on")); });
+
+  const frame = () => {
+    requestAnimationFrame(frame);
+    if (!fine || mode === "none" || !m.has) return;
+    const el = document.elementFromPoint(m.x, m.y);
+    const target = el?.closest(TARGETS) || null;
+    const show = (els) => [dot, ring, c2, c3, ...trail].forEach((x) => x.classList.toggle("on", els.includes(x)));
+    if (mode === "c1") {
+      show([dot, ring]);
+      dot.style.transform = `translate(${m.x}px, ${m.y}px)`;
+      let tx = m.x, ty = m.y, tw = 34, th = 34, rad = 999, snap = false;
+      if (target) {
+        const r = target.getBoundingClientRect();
+        if (r.width < 460 && r.height < 160) {
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          tx = cx + (m.x - cx) * .12; ty = cy + (m.y - cy) * .12;
+          tw = r.width + 12; th = r.height + 12;
+          rad = (parseFloat(getComputedStyle(target).borderRadius) || 6) + 6; snap = true;
+        }
+      }
+      m.rx += (tx - m.rx) * .2; m.ry += (ty - m.ry) * .2;
+      m.w += (tw - m.w) * .22; m.h += (th - m.h) * .22;
+      const s = m.down ? .9 : 1;
+      ring.style.width = m.w + "px"; ring.style.height = m.h + "px";
+      ring.style.borderRadius = rad + "px";
+      ring.style.transform = `translate(${m.rx - m.w / 2}px, ${m.ry - m.h / 2}px) scale(${s})`;
+      ring.classList.toggle("snap", snap);
+    } else if (mode === "c2") {
+      show([c2]);
+      const sp = Math.hypot(m.vx, m.vy);
+      if (sp > 1.5) {
+        const want = Math.atan2(m.vy, m.vx);
+        let d = want - m.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+        m.ang += d * .15;
+      }
+      m.vx *= .8; m.vy *= .8;
+      const openTo = m.down ? 1 : target ? 22 : 10;
+      m.open += (openTo - m.open) * .3;
+      setOpen(c2, m.open);
+      c2.style.transform = `translate(${m.x}px, ${m.y}px) rotate(${m.ang}rad) translate(-98%, -50%)`;
+    } else if (mode === "c3") {
+      show([c3]);
+      m.rx += (m.x - m.rx) * .3; m.ry += (m.y - m.ry) * .3;
+      c3.style.transform = `translate(${m.rx}px, ${m.ry}px)`;
+      c3.classList.toggle("big", !!target && !m.down);
+      c3.classList.toggle("down", m.down);
+    } else if (mode === "c4") {
+      show(trail);
+      let px = m.x, py = m.y;
+      m.pts.forEach((p, i) => {
+        p.x += (px - p.x) * (i ? .42 : .6); p.y += (py - p.y) * (i ? .42 : .6);
+        trail[i].style.transform = `translate(${p.x}px, ${p.y}px) scale(${target && i === 0 ? 2.2 : 1})`;
+        px = p.x; py = p.y;
+      });
+    }
+  };
+  requestAnimationFrame(frame);
+  onScroll();
+})();
+</script>
+</body>
+</html>

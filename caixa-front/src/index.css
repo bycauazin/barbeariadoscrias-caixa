@@ -50,6 +50,10 @@
   --pole-red: #b3261e;
   --pole-blue: #1f4e79;
   --pole-glass: #fffdf9; /* the barber pole's white stripes: the same in both themes */
+  --steel: #a7acb1; /* scissors blades (landing) */
+  --steel-edge: #5d6166;
+  --night: #1c1b19; /* landing intro and page cut: graphite in both themes */
+  --night-ink: #f6f2ea;
 
   --pos: #1e6b3a; /* te devem / quitado: 5.8:1 */
   --pos-soft: rgb(30 107 58 / 0.1);
@@ -94,6 +98,10 @@
   --pole-red: #b3261e;
   --pole-blue: #1f4e79;
   --pole-glass: #fffdf9;
+  --steel: #cfd3d7;
+  --steel-edge: #8a8f95;
+  --night: #0f0e0d;
+  --night-ink: #f6f2ea;
 
   --pos: #5bc98a;
   --pos-soft: rgb(91 201 138 / 0.12);

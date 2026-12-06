@@ -1,0 +1,863 @@
+/*
+ * The landing's motion (pages/landing/motion.tsx, scissors.tsx). Loaded only with the landing.
+ * Colors are tokens from index.css (--steel, --night, --pole-*); square corners on purpose.
+ */
+
+/* ───────── scissors ───────── */
+.sc {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sc .sc-a,
+.sc .sc-b {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: translate(60px, 30px) rotate(-10deg) translate(-60px, -30px);
+}
+.sc .sc-b {
+  transform: translate(60px, 30px) rotate(10deg) translate(-60px, -30px);
+}
+.sc-blade {
+  fill: var(--steel);
+  stroke: var(--steel-edge);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.sc-shank {
+  fill: none;
+  stroke: var(--pole-red);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.sc-ring {
+  fill: none;
+  stroke: var(--pole-red);
+  stroke-width: 5;
+}
+.sc-pin {
+  fill: var(--ink);
+}
+.snip .sc-a {
+  animation: sc-snip-a 0.3s ease-in-out infinite;
+}
+.snip .sc-b {
+  animation: sc-snip-b 0.3s ease-in-out infinite;
+}
+@keyframes sc-snip-a {
+  0%, 100% { transform: translate(60px, 30px) rotate(-17deg) translate(-60px, -30px); }
+  50% { transform: translate(60px, 30px) rotate(-1deg) translate(-60px, -30px); }
+}
+@keyframes sc-snip-b {
+  0%, 100% { transform: translate(60px, 30px) rotate(17deg) translate(-60px, -30px); }
+  50% { transform: translate(60px, 30px) rotate(1deg) translate(-60px, -30px); }
+}
+
+/* ───────── the dotted line and its cut (shared) ───────── */
+.cut-dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--rule-strong);
+  transform: translateY(-1px);
+}
+/* The cut (red) runs behind the scissors and ends at their pin, not at the tip: when the blades open, the
+   line between them is still whole. A full-width strip parked off to the left, slid along with the
+   scissors; --back is the distance from the tip to the pin (0.483 of the scissors' width). */
+.cut-slit {
+  position: absolute;
+  top: 0;
+  left: calc(-100% - var(--back, 0px));
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  transform: translate(0, -1px);
+}
+@keyframes cut-across {
+  0% { transform: translateX(0); opacity: 1; }
+  94% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes slit-across {
+  from { transform: translate(0, -1px); }
+  to { transform: translate(calc(100% + var(--back, 0px)), -1px); }
+}
+
+/* ───────── E2 · intro ───────── */
+.intro-lock,
+.intro-lock body {
+  overflow: hidden;
+}
+.intro-cut {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: progress;
+}
+.intro-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  display: flex;
+  justify-content: center;
+  background: var(--night);
+  color: var(--night-ink);
+  transition: transform 0.7s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.intro-top {
+  top: 0;
+  align-items: flex-end;
+  padding: 0 20px clamp(18px, 3.2vh, 34px);
+}
+.intro-top span {
+  font-size: clamp(42px, 10vw, 128px);
+  line-height: 0.9;
+  text-align: center;
+  text-transform: uppercase;
+  animation: fade-up 0.6s 0.05s var(--ease-out-soft) both;
+}
+.intro-bottom {
+  bottom: 0;
+  align-items: flex-start;
+  padding-top: clamp(16px, 3vh, 30px);
+}
+.intro-bottom span {
+  color: color-mix(in srgb, var(--night-ink) 60%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.intro-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  transition: opacity 0.15s;
+}
+.intro-line .cut-dots {
+  border-color: color-mix(in srgb, var(--night-ink) 45%, transparent);
+}
+.intro-line {
+  --back: calc(clamp(64px, 9vw, 112px) * 0.483);
+}
+.intro-line .cut-slit {
+  animation: slit-across 1s 0.25s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+.intro-track,
+.page-cut-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  animation: cut-across 1s 0.25s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+.intro-sc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(64px, 9vw, 112px);
+  transform: translate(-98.3%, -45.7%);
+}
+.intro-sc .sc-pin {
+  fill: var(--night-ink);
+}
+.intro-cut[data-phase="part"] .intro-top {
+  transform: translateY(-101%);
+}
+.intro-cut[data-phase="part"] .intro-bottom {
+  transform: translateY(101%);
+}
+.intro-cut[data-phase="part"] .intro-line {
+  opacity: 0;
+}
+
+/* ───────── the scissors crossing a section line ───────── */
+.cut-run {
+  --roll: 2.2s;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: var(--ink);
+}
+.cut-run {
+  --back: 28px; /* 58px scissors */
+}
+.cut-run.is-running .cut-slit {
+  animation: slit-across var(--roll) linear forwards;
+}
+.cut-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  opacity: 0;
+}
+.cut-run.is-running .cut-track {
+  animation: cut-across var(--roll) linear forwards;
+}
+.cut-sc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 58px;
+  transform: translate(-98.3%, -45.7%);
+}
+.cut-run-dark {
+  color: var(--bg);
+}
+/* clippings are hair: short curved strands, dark brown on light ground, a lighter brown on dark ground */
+.cut-run {
+  --hair: #2a1f17;
+}
+.cut-run-dark,
+[data-theme="dark"] .cut-run {
+  --hair: #b8936f;
+}
+[data-theme="dark"] .cut-run-dark {
+  --hair: #2a1f17;
+}
+.cut-clip {
+  position: absolute;
+  top: -4px;
+  left: calc(var(--x) * 100%);
+  width: calc(var(--len) * 1.7);
+  height: 9px;
+  border-top: 2px solid var(--hair);
+  border-radius: 50%;
+  opacity: 0;
+}
+.cut-run.is-running .cut-clip {
+  animation: clip-pop 1.1s cubic-bezier(0.3, 0.6, 0.6, 1) calc(var(--x) * var(--roll) + var(--lag)) forwards;
+}
+@keyframes clip-pop {
+  0% { transform: translate(0, 0) rotate(0) scale(0.4); opacity: 0; }
+  12% { transform: translate(calc(var(--dx) * 0.2), -8px) rotate(calc(var(--tilt) * 0.3)) scale(1); opacity: 0.9; }
+  70% { opacity: 0.8; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--tilt)) scale(1); opacity: 0; }
+}
+@media (max-width: 640px) {
+  .cut-run {
+    --roll: 2.8s;
+    --back: 23px; /* 48px scissors */
+  }
+  .cut-sc {
+    width: 48px;
+  }
+}
+
+/* ───────── C2 · cursor (mouse) and tap snips (touch) ───────── */
+html.sc-cursor,
+html.sc-cursor * {
+  cursor: none !important;
+}
+html.sc-cursor :is(input, textarea, select) {
+  cursor: auto !important;
+}
+.sc-pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 300;
+  display: none;
+  width: 44px;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transition: opacity 0.15s;
+  will-change: transform;
+}
+.sc-pointer .sc {
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.25));
+}
+html.sc-cursor .sc-pointer {
+  display: block;
+}
+.sc-pointer[data-shown="true"] {
+  opacity: 1;
+}
+.tap-snip {
+  position: fixed;
+  z-index: 300;
+  width: 34px;
+  pointer-events: none;
+  transform: translate(-98.3%, -45.7%) rotate(-40deg);
+  transform-origin: 98.3% 45.7%;
+  animation: tap-fade 0.5s ease forwards;
+}
+.tap-snip .sc-a {
+  animation: tap-close-a 0.28s ease-in forwards;
+}
+.tap-snip .sc-b {
+  animation: tap-close-b 0.28s ease-in forwards;
+}
+@keyframes tap-fade {
+  0% { opacity: 0; }
+  15%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes tap-close-a {
+  from { transform: translate(60px, 30px) rotate(-20deg) translate(-60px, -30px); }
+  to { transform: translate(60px, 30px) rotate(-1deg) translate(-60px, -30px); }
+}
+@keyframes tap-close-b {
+  from { transform: translate(60px, 30px) rotate(20deg) translate(-60px, -30px); }
+  to { transform: translate(60px, 30px) rotate(1deg) translate(-60px, -30px); }
+}
+
+/* ───────── R3 · headings cut in two that join ───────── */
+.cut-h {
+  display: grid;
+}
+.cut-h > .cut-h-a,
+.cut-h > .cut-h-b,
+.cut-h > .cut-h-seam {
+  grid-area: 1 / 1;
+}
+.cut-h-b,
+.cut-h-seam {
+  visibility: hidden;
+}
+.cut-h:not([data-state="rest"]) .cut-h-a {
+  clip-path: inset(0 0 50% 0);
+}
+.cut-h:not([data-state="rest"]) .cut-h-b {
+  visibility: visible;
+  clip-path: inset(50% 0 0 0);
+}
+.cut-h[data-state="armed"] .cut-h-a {
+  opacity: 0;
+  transform: translateX(-10%);
+}
+.cut-h[data-state="armed"] .cut-h-b {
+  opacity: 0;
+  transform: translateX(10%);
+}
+.cut-h-seam {
+  align-self: center;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.cut-h[data-state="in"] .cut-h-a {
+  animation: cut-join-a 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cut-h[data-state="in"] .cut-h-b {
+  animation: cut-join-b 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cut-h[data-state="in"] .cut-h-seam {
+  visibility: visible;
+  animation: cut-seam 0.9s ease both;
+}
+@keyframes cut-join-a {
+  from { opacity: 0; transform: translateX(-10%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cut-join-b {
+  from { opacity: 0; transform: translateX(10%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cut-seam {
+  0% { transform: scaleX(0); opacity: 1; }
+  60% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+/* ───────── B1 · the pole's stripes run along the button's foot ───────── */
+.pole-btn {
+  position: relative;
+  overflow: hidden;
+}
+.pole-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: repeating-linear-gradient(135deg, var(--pole-red) 0 6px, var(--pole-glass) 6px 12px, var(--pole-blue) 12px 18px, var(--pole-glass) 18px 24px);
+  background-size: 34px 100%;
+  transform: translateY(100%);
+  transition: transform 0.22s var(--ease-out-soft);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .pole-btn:hover::after {
+    transform: none;
+    animation: pole-run 0.6s linear infinite;
+  }
+}
+.pole-btn:active::after {
+  transform: none;
+  animation: pole-run 0.6s linear infinite;
+}
+@keyframes pole-run {
+  to { background-position: 34px 0; }
+}
+
+/* ───────── T3 · page cut ───────── */
+.page-cut {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  overflow: hidden;
+  pointer-events: none;
+}
+.page-cut-copy,
+.page-cut-copy *,
+.page-cut-copy *::before,
+.page-cut-copy *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.page-cut-half {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.page-cut-line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 2;
+}
+.page-cut-line {
+  --back: 35px; /* 72px scissors */
+}
+.page-cut-line .cut-slit {
+  animation: slit-across 0.6s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+.page-cut-track {
+  animation-duration: 0.6s;
+  animation-delay: 0s;
+}
+.page-cut-track > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 72px;
+  transform: translate(-98.3%, -45.7%);
+}
+
+/* ───────── the 3D pole's place (a soft shadow under it on wide screens, where it stands upright) ─────────
+   .pole-slot keeps the place in the hero; .pole-stage, inside it, travels down to the Telegram heading on
+   scroll (LandingPage.tsx, usePoleDock), above the next section. --p is how far it has gone (0..1). */
+.pole-slot {
+  position: relative;
+}
+.pole-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  transform-origin: 50% 50%;
+}
+.pole-stage[data-moving] {
+  pointer-events: none;
+}
+.pole-stage::after {
+  content: none;
+  opacity: calc(1 - var(--p, 0) * 5);
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: 46%;
+  height: 5%;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.22), transparent);
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .pole-stage::after {
+    content: "";
+  }
+}
+
+/* "Arraste": on touch screens, a hand sways under the pole until the first drag (the mouse just tilts it). */
+.drag-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  z-index: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 620;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  animation: hint-in 0.4s ease-out 1.6s both; /* after the pole has come down */
+}
+@keyframes hint-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+}
+.drag-hint-hand {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink);
+}
+.drag-hint-hand svg:nth-child(2) {
+  animation: drag-sway 1.6s ease-in-out infinite;
+}
+.drag-hint[data-gone] {
+  opacity: 0;
+}
+@keyframes drag-sway {
+  0%, 100% { transform: translateX(-7px) rotate(-8deg); }
+  50% { transform: translateX(7px) rotate(8deg); }
+}
+@media (hover: none) and (pointer: coarse) {
+  .drag-hint {
+    display: flex;
+  }
+}
+
+/* ───────── the Relatórios screen (reports.tsx): bars grow and busy hours light up once on screen ───────── */
+.dash-bar {
+  height: var(--h);
+  transform-origin: bottom;
+  transform: scaleY(0.02);
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 22ms);
+}
+.dash-heat {
+  background: var(--accent);
+  opacity: 0.06;
+  transition: opacity 0.5s ease-out calc(300ms + var(--i) * 14ms);
+}
+.dash[data-on] .dash-bar {
+  transform: none;
+}
+.dash[data-on] .dash-heat {
+  opacity: calc(0.08 + var(--v) * 0.85);
+}
+
+/* ───────── left margin (computer): a hair clipper going down the page as you scroll (motion.tsx, SideClipper) ───────── */
+.side-cut {
+  position: fixed;
+  top: 96px;
+  bottom: 40px;
+  z-index: 15;
+  width: 0;
+  pointer-events: none;
+  animation: fade-in 0.5s ease-out both;
+}
+.side-cut-dots {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  border-left: 2px dashed var(--rule-strong);
+}
+.side-cut-slit {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  height: calc(var(--p, 0) * 100%);
+  background: var(--accent);
+}
+/* the comb's edge (bottom center of the drawing) sits on the line, where the page is; the clipper leans from there */
+.side-cut-tool {
+  position: absolute;
+  top: calc(var(--p, 0) * 100%);
+  left: 0;
+  width: 26px;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotate(-22deg);
+}
+.side-cut[data-buzz="true"] .clipper {
+  animation: clipper-buzz 0.07s linear infinite;
+}
+@keyframes clipper-buzz {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-0.6px) rotate(-0.6deg); }
+  75% { transform: translateX(0.6px) rotate(0.6deg); }
+}
+.clipper {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(1px 3px 3px rgb(0 0 0 / 0.28));
+}
+.clipper-teeth {
+  fill: none;
+  stroke: #8c8982;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.clipper-cord {
+  fill: none;
+  stroke: #232220;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+[data-theme="dark"] .clipper-cord {
+  stroke: #5a5753;
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+/* ───────── the section rail on the right (rail.tsx) ───────── */
+.rail {
+  --step: 44px; /* button (40) + gap (4) */
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  z-index: 25;
+  transform: translateY(-50%);
+  animation: rail-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rail ul {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  box-shadow: 0 14px 34px -18px rgb(0 0 0 / 0.35);
+  list-style: none;
+}
+.rail li {
+  position: relative;
+}
+.rail li:not(.rail-marker, .rail-progress) {
+  animation: rail-icon 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(160ms + var(--i) * 45ms);
+}
+.rail button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+.rail button svg {
+  width: 19px;
+  height: 19px;
+}
+.rail button:hover {
+  color: var(--ink);
+}
+.rail button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rail button.is-active {
+  color: var(--accent-ink);
+}
+.rail button.is-active svg {
+  animation: rail-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+/* the marker slides from one icon to the next */
+.rail .rail-marker {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 40px;
+  height: 40px;
+  background: var(--accent);
+  transform: translateY(calc(var(--active) * var(--step)));
+  transition: transform 0.42s cubic-bezier(0.3, 1.3, 0.5, 1);
+  pointer-events: none;
+}
+/* the section's name, left of the icon: on hover, and for a moment on arriving at the section */
+.rail-tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 14px);
+  padding: 6px 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12.5px;
+  font-weight: 620;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(8px, -50%);
+  transition: opacity 0.18s, transform 0.18s;
+  pointer-events: none;
+}
+.rail li:hover .rail-tip,
+.rail li:focus-within .rail-tip,
+.rail-tip.is-told {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+/* how much of the page has been read: a pole stripe */
+.rail .rail-progress {
+  width: 26px;
+  height: 4px;
+  margin: 4px auto 2px;
+  overflow: hidden;
+  background: var(--rule);
+}
+.rail-progress span {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(135deg, var(--pole-red) 0 4px, var(--pole-glass) 4px 8px, var(--pole-blue) 8px 12px, var(--pole-glass) 12px 16px);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+@keyframes rail-in {
+  from { opacity: 0; transform: translate(24px, -50%); }
+}
+@keyframes rail-icon {
+  from { opacity: 0; transform: translateX(12px); }
+}
+@keyframes rail-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.15); }
+}
+@media (max-height: 760px) {
+  .rail { --step: 38px; }
+  .rail button, .rail .rail-marker { width: 34px; height: 34px; }
+  .rail button svg { width: 17px; height: 17px; }
+}
+
+/* ───────── paper grain on the page (the background was too bare): a tiny noise tile, drawn once ───────── */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.grain-light {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] .grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ───────── the Telegram bot in a phone (chat.tsx) ───────── */
+.tg-phone {
+  width: min(100%, 340px);
+  margin-inline: auto;
+  padding: 10px;
+  border-radius: 34px; /* a phone is round; the cards of the page stay square */
+  background: var(--night);
+  outline: 1px solid rgb(255 255 255 / 0.08); /* the edge, on the dark theme */
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.45);
+}
+.tg-screen {
+  display: flex;
+  flex-direction: column;
+  height: 520px;
+  overflow: hidden;
+  border-radius: 25px;
+  background: var(--sunk);
+}
+.tg-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+}
+.chat-in {
+  animation: chat-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: bottom left;
+}
+.chat-in.self-end {
+  transform-origin: bottom right;
+}
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+}
+.tg-press {
+  animation: tg-press 0.4s ease-out;
+}
+@keyframes tg-press {
+  40% { transform: scale(0.9); }
+}
+.tg-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: var(--ink);
+  animation: tg-caret 0.9s steps(1) infinite;
+}
+@keyframes tg-caret {
+  50% { opacity: 0; }
+}
+.tg-dots {
+  display: flex;
+  gap: 4px;
+}
+.tg-dots i {
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+  animation: tg-dot 0.9s ease-in-out infinite;
+}
+.tg-dots i:nth-child(2) { animation-delay: 0.15s; }
+.tg-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tg-dot {
+  0%, 60%, 100% { transform: none; opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@media (max-width: 639px) {
+  .tg-screen {
+    height: 430px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cut-run .cut-track,
+  .cut-clip,
+  .sc-pointer,
+  .drag-hint {
+    display: none;
+  }
+  .rail,
+  .rail li,
+  .rail button.is-active svg {
+    animation: none !important;
+  }
+  .rail .rail-marker,
+  .rail-tip {
+    transition: none;
+  }
+  .chat-in,
+  .tg-press,
+  .tg-caret,
+  .tg-dots i {
+    animation: none;
+  }
+  .dash-bar,
+  .dash-heat {
+    transition: none;
+  }
+  .dash-bar {
+    transform: none;
+  }
+  .dash-heat {
+    opacity: calc(0.08 + var(--v) * 0.85);
+  }
+}

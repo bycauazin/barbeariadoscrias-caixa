@@ -26,6 +26,12 @@ npm run build
 - Tela de carregamento: o poste com as listras girando, inline no [index.html](index.html) (aparece antes do
   JavaScript) e em [LoadingScreen.tsx](src/components/layout/LoadingScreen.tsx).
 
+## Landing
+
+A página pública ([src/pages/LandingPage.tsx](src/pages/LandingPage.tsx)) tem um poste de barbeiro em 3D (`three`,
+carregado só nela e fora do cache do PWA) e animações de tesoura. O mapa e o que muda entre celular e computador
+estão em [src/pages/landing/README.md](src/pages/landing/README.md).
+
 ## PWA
 
 - `VitePWA` em [vite.config.ts](vite.config.ts) (manifesto "Barbearia dos Crias", nome curto "Crias") e registro em

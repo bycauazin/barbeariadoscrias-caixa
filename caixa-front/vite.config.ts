@@ -34,6 +34,9 @@ const pwa = VitePWA({
   },
   workbox: {
     globPatterns: ["**/*.{js,css,html,woff2,svg,png,ico}"],
+    // The landing's 3D pole (three.js, ~140 kB gzip) is fetched only when the landing opens, never precached
+    // for people who just use the app.
+    globIgnores: ["**/Pole3D-*.js"],
     navigateFallback: "/index.html",
     navigateFallbackDenylist: [/^\/api(?:\/|$)/],
     cleanupOutdatedCaches: true,
@@ -45,6 +48,8 @@ const API_TARGET = process.env.CAIXA_API_URL ?? "http://localhost:3335";
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), pwa],
+  // The 3D pole chunk (three.js) is ~550 kB before gzip and loads only on the landing (lazy).
+  build: { chunkSizeWarningLimit: 600 },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
