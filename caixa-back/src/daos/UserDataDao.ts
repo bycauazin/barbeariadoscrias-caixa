@@ -38,6 +38,8 @@ class UserDataDao {
           date: true,
           time: true,
           paymentMethod: true,
+          splitMethod: true,
+          splitCents: true,
           totalCents: true,
           note: true,
           client: { select: { name: true } },

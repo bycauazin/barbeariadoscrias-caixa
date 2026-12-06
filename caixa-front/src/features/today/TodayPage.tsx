@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
-import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
+import { PAYMENT_METHODS, appointmentPayment } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import type { Appointment, AppointmentDay } from "@/types/api";
 import { AppointmentSheet } from "./AppointmentSheet";
@@ -74,6 +74,7 @@ export function TodayPage() {
             </div>
             <span className="pb-1 text-[14px] text-muted">
               {closing ? `${closing.count} ${closing.count === 1 ? "atendimento" : "atendimentos"}` : ""}
+              {closing && closing.courtesyCount > 0 ? ` · ${closing.courtesyCount} ${closing.courtesyCount === 1 ? "cortesia" : "cortesias"}` : ""}
             </span>
           </div>
           <Button size="lg" className="w-full justify-center text-[17px]" onClick={() => setSheet({})} disabled={!data}>
@@ -131,7 +132,8 @@ export function TodayPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-[580]">{a.items.map((i) => i.name).join(" + ")}</span>
                     <span className="flex items-center gap-1.5 truncate text-[13px] text-muted">
-                      {paymentLabel(a.paymentMethod)}
+                      {appointmentPayment(a)}
+                      {a.edited && <span className="text-faint">· editado</span>}
                       {a.client && (
                         <>
                           <span aria-hidden>·</span>
@@ -140,7 +142,7 @@ export function TodayPage() {
                       )}
                     </span>
                   </span>
-                  <span className="num shrink-0 text-[16px] font-[620]">{formatBRL(a.totalCents)}</span>
+                  <span className={cn("num shrink-0 text-[16px] font-[620]", a.courtesy && "text-muted")}>{a.courtesy ? "R$ 0" : formatBRL(a.totalCents)}</span>
                 </button>
               </li>
             ))}

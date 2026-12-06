@@ -9,6 +9,7 @@
  */
 import type AccountSecurityService from "@api/services/AccountSecurityService.ts";
 import type AdminService from "@api/services/AdminService.ts";
+import type SignupInviteService from "@api/services/SignupInviteService.ts";
 import type AppointmentService from "@api/services/AppointmentService.ts";
 import type AuthService from "@api/services/AuthService.ts";
 import type ClientService from "@api/services/ClientService.ts";
@@ -65,6 +66,8 @@ export type RevokedSessions = Out<typeof AccountSecurityService.revokeOtherSessi
 export type AdminUsers = Out<typeof AdminService.listUsers>;
 export type AdminUser = AdminUsers[number];
 export type AdminShops = Out<typeof AdminService.listShops>;
+export type AdminSignupInvites = Out<typeof SignupInviteService.list>;
+export type SignupInviteMade = Out<typeof SignupInviteService.create>;
 
 // ───────────── Shop and partners ─────────────
 export type ShopDetails = Out<typeof ShopService.get>;

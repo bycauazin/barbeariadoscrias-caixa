@@ -5,6 +5,7 @@
 import type { ExpenseCategory, PaymentMethod } from "@prisma/client";
 import { env } from "../../config/env.ts";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_LABELS } from "../../shared/constants.ts";
+import { paymentText } from "../../utils/appointmentUtils.ts";
 import { formatBRL } from "../../utils/moneyUtils.ts";
 
 export const esc = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -103,9 +104,9 @@ export function closing(t: Totals): string {
   return `🧮 <b>Fechamento de hoje</b>: ${formatBRL(t.revenueCents)} em ${t.count}\n${paymentLines(t)}\n\n<i>Confira com a gaveta (dinheiro) e com a conta (Pix e cartões).</i>`;
 }
 
-export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod; client: { name: string } | null }[]): string {
+export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod | null; splitMethod?: PaymentMethod | null; splitCents?: number | null; client: { name: string } | null }[]): string {
   if (rows.length === 0) return "Você ainda não lançou nenhum atendimento.";
-  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${formatBRL(r.totalCents)} · ${PAYMENT_LABELS[r.paymentMethod]}${r.client ? ` · ${esc(r.client.name)}` : ""}`);
+  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${r.paymentMethod ? `${formatBRL(r.totalCents)} · ${paymentText(r)}` : "cortesia"}${r.client ? ` · ${esc(r.client.name)}` : ""}`);
   return `🕘 <b>Seus últimos atendimentos</b>\n${lines.join("\n")}`;
 }
 

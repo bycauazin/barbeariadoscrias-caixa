@@ -24,6 +24,8 @@ router.post(routes.bills, ...member, forms.bills.FixedBillCreate.validate, Share
 router.patch(routes.bill, ...member, forms.bills.FixedBillUpdate.validate, SharedBillsController.updateBill());
 router.delete(routes.bill, ...member, forms.shared.ById.validate, SharedBillsController.removeBill());
 router.post(routes.payBill, ...member, forms.bills.FixedBillPay.validate, SharedBillsController.payBill());
+router.post(routes.skipBill, ...member, forms.bills.FixedBillSkip.validate, SharedBillsController.skipBill());
+router.post(routes.unskipBill, ...member, forms.bills.FixedBillSkip.validate, SharedBillsController.unskipBill());
 router.post(routes.settlements, ...member, forms.bills.SettlementCreate.validate, SharedBillsController.createSettlement());
 router.delete(routes.settlement, ...member, forms.shared.ById.validate, SharedBillsController.removeSettlement());
 

@@ -13,6 +13,8 @@
     "user:create": "node --env-file-if-exists=.env scripts/create-user.ts",
     "shop:crias": "node --env-file-if-exists=.env scripts/setup-crias.ts",
     "shop:crias:prod": "node --env-file=.env.production scripts/setup-crias.ts",
+    "shop:services": "node --env-file-if-exists=.env scripts/load-services.ts",
+    "shop:services:prod": "node --env-file=.env.production scripts/load-services.ts",
     "mail:test": "node --env-file-if-exists=.env scripts/send-test-mail.ts",
     "telegram:setup": "node --env-file-if-exists=.env scripts/telegram-setup.ts",
     "telegram:setup:prod": "node --env-file=.env.production scripts/telegram-setup.ts",

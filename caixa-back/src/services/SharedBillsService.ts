@@ -1,6 +1,7 @@
 import type { ExpenseCategory, FixedBill, PaymentMethod, Settlement } from "@prisma/client";
 import ExpenseShareDao from "../daos/ExpenseShareDao.ts";
 import FixedBillDao from "../daos/FixedBillDao.ts";
+import FixedBillSkipDao from "../daos/FixedBillSkipDao.ts";
 import SettlementDao from "../daos/SettlementDao.ts";
 import ShopExpenseDao, { type ExpenseWithShares } from "../daos/ShopExpenseDao.ts";
 import ShopMemberDao from "../daos/ShopMemberDao.ts";
@@ -17,7 +18,7 @@ import { notifyPartners } from "./telegram/notify.ts";
 
 export type ExpenseInput = { description: string; category: ExpenseCategory; amountCents: number; date?: string | undefined };
 export type FixedBillInput = { name: string; category: ExpenseCategory; amountCents: number; dueDay: number; startMonth?: string | undefined };
-export type FixedBillChanges = Partial<Omit<FixedBillInput, "startMonth">> & { active?: boolean | undefined };
+export type FixedBillChanges = Partial<Omit<FixedBillInput, "startMonth">> & { active?: boolean | undefined; endMonth?: string | null | undefined };
 export type PayBillInput = { month?: string | undefined; amountCents?: number | undefined; date?: string | undefined };
 export type SettlementInput = { partnerId: string; direction: "PAID" | "RECEIVED"; amountCents: number; paymentMethod: PaymentMethod; date?: string | undefined };
 
@@ -28,6 +29,12 @@ const settlementNotFound = () => new NotFoundError("Acerto não encontrado.");
 const onlyAuthor = (what: string) => new ForbiddenError(`Só quem lançou ${what} pode mudar ou desfazer. Combine com seu sócio.`);
 const alreadyInSettlement = () =>
   new ConflictError("Essa despesa já entrou num acerto entre os sócios e não muda mais. Para corrigir, lance uma nova despesa ou um acerto.");
+
+/** A month "YYYY-MM" as the screens say it: "03/2027". */
+const monthText = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+
+/** A fixed bill is due in a month when it started, was not closed and did not end before it. */
+const dueIn = (bill: FixedBill, month: string) => bill.active && bill.startMonth <= month && (!bill.endMonth || month <= bill.endMonth);
 
 /** The civil date of an instant in the shop's time zone. */
 const dayIn = (timezone: string, instant: Date) => localDateTime(timezone, instant).date;
@@ -251,13 +258,20 @@ class SharedBillsService {
    * today's amount (a change of amount counts from then on).
    */
   async listBills(scope: MemberScope, month: string) {
-    const [bills, payments, active] = await Promise.all([FixedBillDao.list(scope), ShopExpenseDao.paymentsOfMonth(scope, month), ShopMemberDao.listActive(scope.shopId)]);
+    const [bills, payments, skips, active] = await Promise.all([
+      FixedBillDao.list(scope),
+      ShopExpenseDao.paymentsOfMonth(scope, month),
+      FixedBillSkipDao.ofMonth(scope, month),
+      ShopMemberDao.listActive(scope.shopId),
+    ]);
     const activeIds = new Set(active.map((m) => m.user.id));
     const paidBy = new Map(payments.map((p) => [p.fixedBillId, p]));
+    const skipped = new Map(skips.map((s) => [s.fixedBillId, s]));
     return bills
-      .filter((b) => b.startMonth <= month && (b.active || paidBy.has(b.id)))
+      .filter((b) => paidBy.has(b.id) || dueIn(b, month))
       .map((b) => {
         const payment = paidBy.get(b.id);
+        const skip = payment ? undefined : skipped.get(b.id);
         return {
           id: b.id,
           name: b.name,
@@ -267,7 +281,9 @@ class SharedBillsService {
           dueDay: b.dueDay,
           dueDate: dueDateIn(month, b.dueDay),
           active: b.active,
-          status: payment ? ("PAID" as const) : ("PENDING" as const),
+          endMonth: b.endMonth,
+          status: payment ? ("PAID" as const) : skip ? ("SKIPPED" as const) : ("PENDING" as const),
+          skip: skip ? { isMe: skip.createdById === scope.userId, canUndo: !skip.createdById || skip.createdById === scope.userId || !activeIds.has(skip.createdById) } : null,
           payment: payment ? { expenseId: payment.id, paidByName: payment.paidByName, isMe: payment.paidById === scope.userId, date: dbToCivilDate(payment.date), amountCents: payment.amountCents } : null,
           canEdit: this.canEditBill(b, scope.userId, activeIds),
         };
@@ -285,6 +301,7 @@ class SharedBillsService {
       amountCents: b.amountCents,
       dueDay: b.dueDay,
       startMonth: b.startMonth,
+      endMonth: b.endMonth,
       active: b.active,
       canEdit: this.canEditBill(b, scope.userId, activeIds),
     }));
@@ -303,19 +320,74 @@ class SharedBillsService {
     return (await this.allBills(scope)).find((b) => b.id === bill.id);
   }
 
+  /**
+   * Changes a fixed bill. `endMonth` closes it after that month (the months
+   * before it that were not paid still show as "a pagar"); null opens it
+   * again. It cannot end before its first month or before a month already paid.
+   */
   async updateBill(scope: MemberScope, id: string, changes: FixedBillChanges) {
     const bill = await this.editableBill(scope, id);
-    await FixedBillDao.update(scope, bill.id, changes);
+    const data = { ...changes };
+    if (changes.endMonth !== undefined && changes.endMonth !== null) {
+      if (changes.endMonth < bill.startMonth) throw fieldError("endMonth", `Essa conta começa em ${monthText(bill.startMonth)}.`);
+      const lastPaid = await ShopExpenseDao.lastBillMonth(scope, bill.id);
+      if (lastPaid && changes.endMonth < lastPaid) throw fieldError("endMonth", `Essa conta já foi paga em ${monthText(lastPaid)}. Encerre depois desse mês.`);
+    }
+    if (changes.endMonth === null || changes.active === true) {
+      data.endMonth = null;
+      data.active = true;
+    }
+    await FixedBillDao.update(scope, bill.id, data);
     return (await this.allBills(scope)).find((b) => b.id === id);
   }
 
-  /** A bill already paid some month is closed (kept for those months); one never paid is deleted. */
+  /**
+   * A bill already paid some month is closed after the last month paid (the
+   * screen picks another month through `endMonth`); one never paid is deleted
+   * (its "não houve" months first, so Desfazer brings them back too).
+   */
   async removeBill(scope: MemberScope, id: string): Promise<void> {
     await withTransaction(async (tx) => {
       const bill = await this.editableBill(scope, id, tx);
-      const paid = await ShopExpenseDao.count(scope, { fixedBillId: bill.id }, { tx });
-      if (paid > 0) await FixedBillDao.update(scope, bill.id, { active: false }, { tx });
-      else await FixedBillDao.delete(scope, bill.id, { tx });
+      const lastPaid = await ShopExpenseDao.lastBillMonth(scope, bill.id, { tx });
+      if (lastPaid) {
+        await FixedBillDao.update(scope, bill.id, { endMonth: lastPaid }, { tx });
+      } else {
+        await FixedBillSkipDao.deleteMany(scope, { fixedBillId: bill.id }, { tx });
+        await FixedBillDao.delete(scope, bill.id, { tx });
+      }
+    });
+  }
+
+  /**
+   * "Não houve este mês": the bill did not come that month (it stops showing
+   * as "a pagar"). Any partner marks it; a paid month cannot be skipped.
+   */
+  async skipBill(scope: MemberScope, id: string, month: string) {
+    const bill = await FixedBillDao.find(scope, id);
+    if (!bill) throw billNotFound();
+    if (!dueIn(bill, month)) throw fieldError("month", "Essa conta fixa não vale nesse mês.");
+    if (month > this.today(scope).slice(0, 7)) throw fieldError("month", "Só dá para marcar meses que já chegaram.");
+    const paid = (await ShopExpenseDao.paymentsOfMonth(scope, month)).find((p) => p.fixedBillId === bill.id);
+    if (paid) throw new ConflictError(`${paid.paidById === scope.userId ? "Você" : paid.paidByName} já pagou essa conta em ${monthText(month)}. Para desfazer, apague o pagamento.`);
+    if (await FixedBillSkipDao.findOne(scope, bill.id, month)) throw new ConflictError(`Já está marcado que não houve “${bill.name}” em ${monthText(month)}.`);
+    try {
+      const row = await FixedBillSkipDao.create(scope, { fixedBillId: bill.id, month, billName: bill.name, createdById: scope.userId });
+      return { fixedBillId: row.fixedBillId, month: row.month };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictError(`Já está marcado que não houve “${bill.name}” em ${monthText(month)}.`);
+      throw error;
+    }
+  }
+
+  /** Undoes "não houve": the month is "a pagar" again. Who marked it undoes it (anyone, if they left). */
+  async unskipBill(scope: MemberScope, id: string, month: string): Promise<void> {
+    await withTransaction(async (tx) => {
+      const skip = await FixedBillSkipDao.findOne(scope, id, month, { tx });
+      if (!skip) throw new NotFoundError("Esse mês não estava marcado.");
+      const active = new Set((await ShopMemberDao.listActive(scope.shopId, { tx })).map((m) => m.user.id));
+      if (skip.createdById && skip.createdById !== scope.userId && active.has(skip.createdById)) throw new ForbiddenError("Só quem marcou que não houve essa conta pode desmarcar. Combine com seu sócio.");
+      await FixedBillSkipDao.delete(scope, skip.id, { tx });
     });
   }
 
@@ -333,8 +405,9 @@ class SharedBillsService {
     if (!isYearMonth(month)) throw fieldError("month", "Mês inválido.");
     const bill = await FixedBillDao.find(scope, id);
     if (!bill) throw billNotFound();
-    if (!bill.active) throw new ConflictError("Essa conta fixa foi encerrada.");
+    if (!bill.active || (bill.endMonth && month > bill.endMonth)) throw new ConflictError("Essa conta fixa foi encerrada.");
     if (bill.startMonth > month) throw fieldError("month", "Essa conta fixa começa depois desse mês.");
+    if (await FixedBillSkipDao.findOne(scope, bill.id, month)) throw new ConflictError(`Está marcado que não houve “${bill.name}” em ${monthText(month)}. Desmarque antes de pagar.`);
     const existing = (await ShopExpenseDao.paymentsOfMonth(scope, month)).find((p) => p.fixedBillId === bill.id);
     if (existing) throw new ConflictError(`${existing.paidById === scope.userId ? "Você" : existing.paidByName} já pagou essa conta neste mês.`);
     try {

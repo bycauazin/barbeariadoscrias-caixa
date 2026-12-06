@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentTotal, byMostUsed, dayClosing, isClockTime, localDateTime } from "../../src/utils/appointmentUtils.ts";
+import { appointmentTotal, byMostUsed, dayClosing, isClockTime, localDateTime, paymentParts, paymentText, splitError } from "../../src/utils/appointmentUtils.ts";
 import { CRIAS_PRICE_LIST, SERVICE_ICONS, SUGGESTED_SERVICES } from "../../src/shared/servicePresets.ts";
 import { PAYMENT_METHODS, SERVICE_NAME_MAX } from "../../src/shared/constants.ts";
 
@@ -7,6 +7,32 @@ describe("appointment rules", () => {
   it("accepts only HH:MM from 00:00 to 23:59", () => {
     for (const ok of ["00:00", "09:05", "23:59", "12:30"]) expect(isClockTime(ok)).toBe(true);
     for (const bad of ["24:00", "9:05", "12:60", "12:3", "", null, "12:30:00"]) expect(isClockTime(bad)).toBe(false);
+  });
+
+  it("splits a payment in two parts, and a cortesia has none", () => {
+    expect(paymentParts({ paymentMethod: "PIX", totalCents: 3500 })).toEqual([{ method: "PIX", cents: 3500 }]);
+    expect(paymentParts({ paymentMethod: "PIX", splitMethod: "CASH", splitCents: 1500, totalCents: 3500 })).toEqual([
+      { method: "PIX", cents: 2000 },
+      { method: "CASH", cents: 1500 },
+    ]);
+    expect(paymentParts({ paymentMethod: null, totalCents: 0 })).toEqual([]);
+    expect(paymentText({ paymentMethod: "PIX", splitMethod: "CASH", splitCents: 1500, totalCents: 3500 })).toBe("Pix R$ 20,00 + Dinheiro R$ 15,00");
+    expect(paymentText({ paymentMethod: null, totalCents: 0 })).toBe("Cortesia");
+    expect(splitError(3500, "PIX", { method: "PIX", amountCents: 100 })).toBe("Escolha outra forma para a segunda parte.");
+    expect(splitError(3500, "PIX", { method: "CASH", amountCents: 3500 })).toBe("A segunda parte precisa ser menor que o total.");
+    expect(splitError(3500, "PIX", { method: "CASH", amountCents: 3499 })).toBeNull();
+    const closing = dayClosing(
+      [
+        { paymentMethod: "PIX", splitMethod: "CASH", splitCents: 1500, totalCents: 3500 },
+        { paymentMethod: null, totalCents: 0 },
+      ],
+      PAYMENT_METHODS,
+    );
+    expect(closing).toMatchObject({ totalCents: 3500, count: 2, courtesyCount: 1 });
+    expect(closing.byPayment.slice(0, 2)).toEqual([
+      { method: "PIX", totalCents: 2000, count: 1 },
+      { method: "CASH", totalCents: 1500, count: 1 },
+    ]);
   });
 
   it("reads date and time in the shop's time zone, not UTC", () => {

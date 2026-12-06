@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.ts";
 import forms from "../forms/index.ts";
 import AuthService, { type SignedIn } from "../services/AuthService.ts";
+import SignupInviteService from "../services/SignupInviteService.ts";
 import { BaseController, type Handler } from "./BaseController.ts";
 
 class AuthController extends BaseController {
@@ -14,6 +15,7 @@ class AuthController extends BaseController {
       demo: "/auth/demo",
       me: "/auth/me",
       register: "/auth/register",
+      signupInvitePreview: "/auth/signup-invite/preview",
       verifyEmail: "/auth/verify-email",
       resendVerification: "/auth/resend-verification",
       forgotPassword: "/auth/forgot-password",
@@ -33,6 +35,13 @@ class AuthController extends BaseController {
   options(): Handler {
     return (_req, res) => {
       this.ok(res, AuthService.options());
+    };
+  }
+
+  /** Public: whether a "link de cadastro" still works (before showing the form). */
+  signupInvitePreview(): Handler {
+    return async (req, res) => {
+      this.ok(res, await SignupInviteService.preview(this.input(req, forms.shop.InviteToken).body.token, this.meta(req)));
     };
   }
 

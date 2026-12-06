@@ -219,7 +219,7 @@ class TelegramService {
     } else if (query === "closing") text = msg.closing(await ReportService.quick(scope, "today"));
     else if (query === "latest") {
       const rows = await AppointmentDao.listLatest(scope, 5);
-      text = msg.latest(rows.map((r) => ({ date: dbToCivilDate(r.date), time: r.time, items: r.items, totalCents: r.totalCents, paymentMethod: r.paymentMethod, client: r.client })));
+      text = msg.latest(rows.map((r) => ({ date: dbToCivilDate(r.date), time: r.time, items: r.items, totalCents: r.totalCents, paymentMethod: r.paymentMethod, splitMethod: r.splitMethod, splitCents: r.splitCents, client: r.client })));
     } else if (query === "owe") text = msg.owe((await SharedBillsService.balance(scope)).debts);
     else if (query === "reports") text = msg.reportsLink();
     else if (query === "clients") text = msg.clientsLink();
@@ -431,6 +431,8 @@ class TelegramService {
             items: draft.items.map((i) => ({ serviceId: i.serviceId, priceCents: i.priceCents })),
             paymentMethod: draft.paymentMethod as PaymentMethod,
             clientName: draft.clientName ?? undefined,
+            // The bot already asks before saving ("Salvar"); the "parece repetido" check is the app's.
+            allowDuplicate: true,
           });
         } else if (draft.kind === "expense") {
           await SharedBillsService.createExpense(scope, { description: draft.description, category: draft.category, amountCents: draft.amountCents });

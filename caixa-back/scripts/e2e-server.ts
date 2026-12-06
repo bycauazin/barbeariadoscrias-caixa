@@ -38,6 +38,8 @@ const user = (email: string, name: string) => UserService.create({ email, name, 
 const ana = await user("ana@e2e.test", "Ana Sócia");
 const bruno = await user("bruno@e2e.test", "Bruno Sócio");
 const carla = await user("carla@e2e.test", "Carla Outra");
+// Platform admin (no shop): makes "links de cadastro" and loads price lists.
+await UserService.create({ email: "admin@e2e.test", name: "Admin", password: PASSWORD, role: "ADMIN" });
 const shop1 = await prisma.shop.create({ data: { name: "Barbearia Um", city: "São Paulo" } });
 const shop2 = await prisma.shop.create({ data: { name: "Barbearia Dois", city: "Rio de Janeiro" } });
 for (const [shopId, userId] of [

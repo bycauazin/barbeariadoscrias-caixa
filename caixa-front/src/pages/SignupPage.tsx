@@ -17,7 +17,7 @@ import { useApi } from "@/lib/use-api";
 import type { AuthOptions, RegisterAnswer } from "@/types/api";
 
 /** Router state from /convite (the invite token never goes in the address). */
-type SignupState = { inviteToken?: string; shopName?: string } | null;
+type SignupState = { inviteToken?: string; shopName?: string; signupToken?: string } | null;
 
 const shopText = (what: string) => z.string().trim().min(2, `Informe ${what}.`).max(80, "Use no máximo 80 caracteres.");
 
@@ -79,12 +79,15 @@ export function CheckInbox({ email, what = "ativar sua conta", note }: { email: 
  * "Criar conta", two ways in:
  * - from an invite link (/convite → here, the token travels in the router
  *   state, never in the address): joins the partner's shop, no approval;
+ * - from a "link de cadastro" (/cadastro → here, `signupToken` in the router
+ *   state): opens a new shop with no approval, even with the sign-up closed;
  * - otherwise: opens a new shop, which the platform admin approves.
  */
 export function SignupPage() {
   const { status } = useAuth();
   const state = useLocation().state as SignupState;
   const invite = state?.inviteToken ? { token: state.inviteToken, shopName: state.shopName } : null;
+  const signupToken = invite ? null : (state?.signupToken ?? null);
   const options = useApi<AuthOptions>("/auth/options");
   const toast = useToast();
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -98,7 +101,9 @@ export function SignupPage() {
   if (status === "authenticated") return <Navigate to="/hoje" replace />;
 
   async function onSubmit({ name, email, password, shopName, shopCity }: z.output<ReturnType<typeof schemaFor>>) {
-    const body = invite ? { name, email, password, inviteToken: invite.token } : { name, email, password, shopName, shopCity };
+    const body = invite
+      ? { name, email, password, inviteToken: invite.token }
+      : { name, email, password, shopName, shopCity, ...(signupToken ? { signupToken } : {}) };
     try {
       const res = await api<RegisterAnswer>("/auth/register", { method: "POST", body });
       setSentTo(res.data.email);
@@ -116,7 +121,9 @@ export function SignupPage() {
           note={
             invite
               ? `Depois de confirmar, é só entrar: você já aparece como sócio da ${invite.shopName}.`
-              : "Depois de confirmar, a barbearia passa por uma liberação. Você recebe um e-mail assim que ela for aprovada."
+              : signupToken
+                ? "Depois de confirmar, é só entrar: sua barbearia já fica criada."
+                : "Depois de confirmar, a barbearia passa por uma liberação. Você recebe um e-mail assim que ela for aprovada."
           }
         />
       </AuthShell>
@@ -124,10 +131,10 @@ export function SignupPage() {
   }
 
   return (
-    <AuthShell eyebrow={invite ? "convite de sócio" : "nova barbearia"} title="Criar conta">
+    <AuthShell eyebrow={invite ? "convite de sócio" : signupToken ? "link de cadastro" : "nova barbearia"} title="Criar conta">
       {options.loading ? (
         <Spinner className="mt-8" />
-      ) : options.data && !options.data.signupEnabled ? (
+      ) : options.data && !options.data.signupEnabled && !invite && !signupToken ? (
         <>
           <AuthNotice tone="warn">O cadastro está fechado no momento.</AuthNotice>
           <AuthFooter>
@@ -146,10 +153,16 @@ export function SignupPage() {
               </AuthNotice>
             ) : (
               <>
-                <p className="flex items-start gap-2 text-[14px] text-muted">
-                  <Store className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Vai entrar na barbearia de um sócio? Peça o link de convite a ele: com o link, você não precisa criar outra barbearia.
-                </p>
+                {signupToken ? (
+                  <AuthNotice tone="mail" className="mt-0">
+                    Você recebeu um link de cadastro: sua barbearia é criada assim que você confirmar o e-mail, sem esperar liberação.
+                  </AuthNotice>
+                ) : (
+                  <p className="flex items-start gap-2 text-[14px] text-muted">
+                    <Store className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    Vai entrar na barbearia de um sócio? Peça o link de convite a ele: com o link, você não precisa criar outra barbearia.
+                  </p>
+                )}
                 <Field label="Nome da barbearia" error={errors.shopName?.message}>
                   {(a11y) => <Input {...a11y} autoComplete="organization" {...register("shopName")} />}
                 </Field>

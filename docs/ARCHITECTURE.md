@@ -88,6 +88,14 @@ em três camadas: o banco recusa, o código filtra e os testes provam.
     aparece como sócio). Os outros sócios recebem um e-mail.
   - Com conta e sem barbearia: "Entrar na barbearia" (`POST /shop/join`).
   - Quem já tem barbearia: recusado (409), e o convite não é gasto.
+- **Link de cadastro** (do admin da plataforma, Configurações → Admin): `/cadastro#token=…`, uma pessoa, uma vez,
+  7 dias (`signup_invites`, só o HMAC no banco; o link aparece uma vez). Abre o cadastro de barbearia nova **sem
+  aprovação** e reserva o link; a barbearia é criada **quando o e-mail é confirmado** e começa vazia. O admin pode
+  cancelar um link aberto. Os preços de cada barbearia são só dela: o admin não vê nem muda preço pela tela, e nenhuma
+  tabela é copiada de uma barbearia para outra. Para já entregar os serviços prontos, o operador roda no computador dele
+  `npm run shop:services:prod -- email@da.pessoa servicos.csv` (`scripts/load-services.ts`): acha a barbearia atual
+  daquela pessoa, mostra o que muda e pergunta antes de gravar.
+- Com `SIGNUP_ENABLED=false`, só o convite de sócio e o link de cadastro funcionam; o cadastro aberto responde 403.
 - Convite desconhecido, usado ou vencido: a mesma resposta (`INVALID_INVITE`). Abrir convites tem limite por IP.
 - `npm run user:create` cria contas já liberadas e **sem barbearia** (o admin da plataforma não precisa de uma).
 
@@ -212,6 +220,20 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.ts` e
   entra pelo script `npm run shop:crias`.
 
+### Corrigir o que foi lançado errado (2026-12-05)
+
+- **Pagamento dividido**: até duas formas. `payment_method` é a forma principal e `split_method` + `split_cents` a
+  segunda parte (menor que o total, outra forma; CHECKs no banco). O fechamento do dia e os relatórios somam cada parte
+  na sua forma (`paymentParts` em `utils/appointmentUtils.ts`).
+- **Cortesia**: `courtesy: true` zera os preços; o atendimento fica com total 0 e sem forma de pagamento (CHECK
+  `total = 0 ⇔ payment_method nulo`). Conta como atendimento (`courtesyCount`), fica fora do ticket médio.
+- **Parece repetido**: lançar de novo, em até 3 minutos, o mesmo atendimento (serviços, preços, pagamento, cliente e
+  hora iguais, mesmo dia) responde 409 `DUPLICATE`; a tela pergunta e reenvia com `allowDuplicate`. O bot já pede
+  "Salvar" e manda `allowDuplicate`.
+- O atendimento traz `createdAt`, `updatedAt` e `edited`; a tela mostra "editado" e avisa quando a edição muda o dia.
+- **Clientes**: renomear (`PATCH /clients/:id`; nome já usado → 409 `NAME_TAKEN` com o id, e a tela oferece juntar) e
+  juntar (`POST /clients/:id/merge`: as visitas passam para o outro cliente e este é apagado, numa ação do Histórico).
+
 ## Bot do Telegram (etapa 3)
 
 - Cada usuário liga o próprio chat em Configurações → Telegram com um link de uso único (`AuthToken`
@@ -253,6 +275,12 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - Conta fixa: aparece todo mês como "a pagar"; "Eu paguei" cria a despesa daquele mês (uma por mês). Mudar o valor
   vale daqui pra frente (o mês pago guarda o dele). Só quem cadastrou muda; se essa pessoa saiu, qualquer sócio.
   Conta já paga alguma vez é encerrada, não apagada.
+- **Não houve este mês** (`fixed_bill_skips`, uma por conta e mês, guarda o nome da conta): qualquer sócio marca um mês
+  que já chegou e não foi pago; ele sai de "a pagar". Mês marcado não se paga (desmarque antes); mês pago não se marca.
+  Só quem marcou desmarca (`POST …/unskip`), ou qualquer um se essa pessoa saiu. Vai para o mural.
+- **Encerrar a partir de um mês** (`fixed_bills.end_month`, o último mês em que aparece): os meses anteriores não pagos
+  continuam "a pagar"; não pode terminar antes do primeiro mês nem antes de um mês já pago; `endMonth: null` reabre.
+  `DELETE` de conta já paga encerra no último mês pago (antes: `active = false`, que ainda vale para contas antigas).
 - Mural = Histórico da barbearia filtrado (`history_actions.shared_bills`, `?scope=bills`). Os sócios ligados no
   Telegram recebem um aviso quando outro lança despesa, paga conta fixa ou registra acerto (em segundo plano; um
   erro do Telegram não desfaz o lançamento).

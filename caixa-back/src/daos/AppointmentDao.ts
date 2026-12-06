@@ -35,13 +35,30 @@ class AppointmentDao extends IndividualDao<"appointment"> {
     return this.db(options).appointment.findMany({
       where: { ...memberFilter(scope), date: { gte: civilDateToDb(from), lte: civilDateToDb(to) } },
       orderBy: [{ date: "asc" }, { time: "asc" }],
-      select: { date: true, time: true, paymentMethod: true, totalCents: true, clientId: true, items: { select: { serviceId: true, name: true, priceCents: true } } },
+      select: { date: true, time: true, paymentMethod: true, splitMethod: true, splitCents: true, totalCents: true, clientId: true, items: { select: { serviceId: true, name: true, priceCents: true } } },
     });
   }
 
   /** The barber's latest appointments (the bot's "últimos atendimentos"). */
   listLatest(scope: Scope, take: number, options: DaoOptions = {}): Promise<AppointmentWithDetails[]> {
     return this.db(options).appointment.findMany({ where: memberFilter(scope), orderBy: [{ date: "desc" }, { time: "desc" }, { createdAt: "desc" }], take, include: WITH_DETAILS });
+  }
+
+  /**
+   * Appointments of the same day launched a moment ago with the same total
+   * (the "parece repetido" warning). `since` is an instant.
+   */
+  listRecentSame(scope: Scope, date: string, totalCents: number, since: Date, options: DaoOptions = {}): Promise<AppointmentWithDetails[]> {
+    return this.db(options).appointment.findMany({
+      where: { ...memberFilter(scope), date: civilDateToDb(date), totalCents, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+      include: WITH_DETAILS,
+    });
+  }
+
+  /** Moves every appointment of one client to another (juntar clientes). */
+  moveClient(scope: Scope, fromClientId: string, toClientId: string, options: DaoOptions = {}) {
+    return this.updateMany(scope, { clientId: fromClientId }, { clientId: toClientId }, options);
   }
 
   /** Per client of the barber: visits, total spent and the last visit. */

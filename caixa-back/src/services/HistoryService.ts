@@ -7,6 +7,7 @@ import { EXPENSE_CATEGORY_LABELS, PAYMENT_LABELS } from "../shared/constants.ts"
 import { ConflictError, ForbiddenError, NotFoundError, prismaErrorCode } from "../shared/errors.ts";
 import { SHARED_BILL_MODELS, type Change, type HistoryRow, type TrackedModel } from "../shared/history.ts";
 import type { Scope } from "../shared/scope.ts";
+import { paymentText } from "../utils/appointmentUtils.ts";
 import { formatBRL } from "../utils/moneyUtils.ts";
 
 const LIST_LIMIT = 60;
@@ -48,6 +49,15 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
     if (b.city !== a.city) parts.push(`a cidade de “${b.city}” para “${a.city}”`);
     return parts.length ? `Mudou ${parts.join(" e ")}` : "Editou a barbearia";
   },
+  // Clientes (individual): renamed, or joined into another (its visits moved too).
+  (of) => {
+    const change = of("client").find((c) => c.before);
+    if (!change?.before) return null;
+    const { before: b, after: a } = change;
+    if (a) return b.name !== a.name ? `Renomeou o cliente “${b.name}” para “${a.name}”` : `Editou o cliente “${a.name}”`;
+    const moved = of("appointment").filter((c) => c.before && c.after).length;
+    return moved ? `Juntou o cliente “${b.name}” a outro (${moved} ${moved === 1 ? "atendimento" : "atendimentos"})` : `Apagou o cliente “${b.name}”`;
+  },
   // Atendimentos (individual): what was done, the total, how it was paid.
   (of) => {
     const change = of("appointment")[0];
@@ -63,12 +73,13 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
         .map((i) => i.name);
     const day = new Date(row.date).toISOString(); // a civil date (UTC midnight), Date or JSON string
     const when = `${day.slice(8, 10)}/${day.slice(5, 7)} ${row.time}`;
-    if (!change.before) return `Lançou atendimento: ${names("after").join(" + ")} · ${formatBRL(row.totalCents)} · ${PAYMENT_LABELS[row.paymentMethod]}`;
+    if (!change.before) return `Lançou atendimento: ${names("after").join(" + ")} · ${row.paymentMethod ? `${formatBRL(row.totalCents)} · ${paymentText(row)}` : "cortesia"}`;
     if (!change.after) return `Excluiu o atendimento de ${when}: ${names("before").join(" + ")} · ${formatBRL(row.totalCents)}`;
     const { before: b, after: a } = change;
     const parts: string[] = [];
     if (b.totalCents !== a.totalCents) parts.push(`total de ${formatBRL(b.totalCents)} para ${formatBRL(a.totalCents)}`);
-    if (b.paymentMethod !== a.paymentMethod) parts.push(`pagamento de ${PAYMENT_LABELS[b.paymentMethod]} para ${PAYMENT_LABELS[a.paymentMethod]}`);
+    if (paymentText(b) !== paymentText(a)) parts.push(`pagamento de ${paymentText(b)} para ${paymentText(a)}`);
+    if (dayMonth(b.date) !== dayMonth(a.date)) parts.push(`dia para ${dayMonth(a.date)}`);
     return `Editou o atendimento de ${when}${parts.length ? `: ${parts.join(", ")}` : ""}`;
   },
   // Contas da barbearia (shared): the shop's "mural". A fixed bill's payment first (it is an expense too).
@@ -101,6 +112,15 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
     return `Editou o acerto: ${text}`;
   },
   (of) => {
+    const change = of("fixedBillSkip")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    if (!row) return null;
+    const month = `${row.month.slice(5, 7)}/${row.month.slice(0, 4)}`;
+    const what = `“${row.billName}”`;
+    return change.after ? `Marcou que não houve ${what} em ${month}` : `Voltou ${what} de ${month} para “a pagar”`;
+  },
+  (of) => {
     const change = of("fixedBill")[0];
     if (!change) return null;
     const { before: b, after: a } = change;
@@ -112,6 +132,8 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
     if (b.name !== a.name) parts.push(`nome para “${a.name}”`);
     if (b.dueDay !== a.dueDay) parts.push(`vencimento para dia ${a.dueDay}`);
     if (b.active !== a.active) return a.active ? `Reativou a conta fixa “${a.name}”` : `Encerrou a conta fixa “${a.name}”`;
+    if (b.endMonth !== a.endMonth)
+      return a.endMonth ? `Encerrou a conta fixa “${a.name}” depois de ${a.endMonth.slice(5, 7)}/${a.endMonth.slice(0, 4)}` : `Reativou a conta fixa “${a.name}”`;
     return `Editou a conta fixa “${a.name}”${parts.length ? `: ${parts.join(", ")}` : ""}`;
   },
   // Serviços (shop): every partner reads these in the shop's history.

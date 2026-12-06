@@ -7,7 +7,9 @@ import { emailSchema, inviteTokenSchema, newPasswordSchema, shopTextSchema } fro
  * - a new shop: `shopName` + `shopCity` (the platform admin approves it, and
  *   the shop is created then);
  * - joining a partner's shop: `inviteToken` from "convidar sócio" (no
- *   approval: a partner already vouched for this person).
+ *   approval: a partner already vouched for this person);
+ * - a new shop through a platform admin's "link de cadastro": `signupToken`
+ *   plus `shopName` + `shopCity` (no approval).
  */
 export default class Register extends BaseForm {
   static override get schemas() {
@@ -18,10 +20,12 @@ export default class Register extends BaseForm {
           email: emailSchema,
           password: newPasswordSchema,
           inviteToken: inviteTokenSchema.optional(),
+          signupToken: inviteTokenSchema.optional(),
           shopName: shopTextSchema("o nome da barbearia").optional(),
           shopCity: shopTextSchema("a cidade").optional(),
         })
         .superRefine((d, ctx) => {
+          if (d.inviteToken && d.signupToken) ctx.addIssue({ code: "custom", path: ["inviteToken"], message: "Use um link só." });
           if (d.inviteToken) {
             if (d.shopName || d.shopCity) ctx.addIssue({ code: "custom", path: ["shopName"], message: "Com convite, a barbearia já existe." });
             return;

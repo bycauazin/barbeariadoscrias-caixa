@@ -13,6 +13,8 @@ class SharedBillsController extends BaseController {
       bills: "/shared/fixed-bills",
       bill: "/shared/fixed-bills/:id",
       payBill: "/shared/fixed-bills/:id/pay",
+      skipBill: "/shared/fixed-bills/:id/skip",
+      unskipBill: "/shared/fixed-bills/:id/unskip",
       settlements: "/shared/settlements",
       settlement: "/shared/settlements/:id",
     };
@@ -78,6 +80,21 @@ class SharedBillsController extends BaseController {
   removeBill(): Handler {
     return async (req, res) => {
       await SharedBillsService.removeBill(this.scope(req), this.input(req, forms.shared.ById).params.id);
+      this.noContent(res);
+    };
+  }
+
+  skipBill(): Handler {
+    return async (req, res) => {
+      const { params, body } = this.input(req, forms.bills.FixedBillSkip);
+      this.ok(res, await SharedBillsService.skipBill(this.scope(req), params.id, body.month));
+    };
+  }
+
+  unskipBill(): Handler {
+    return async (req, res) => {
+      const { params, body } = this.input(req, forms.bills.FixedBillSkip);
+      await SharedBillsService.unskipBill(this.scope(req), params.id, body.month);
       this.noContent(res);
     };
   }

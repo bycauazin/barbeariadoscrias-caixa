@@ -4,22 +4,41 @@ import { isClockTime } from "../../utils/appointmentUtils.ts";
 import { BaseForm, type FormInput } from "../BaseForm.ts";
 import { civilDateSchema, idParams, optionalTextSchema, positiveCentsSchema } from "../shared/schemas.ts";
 
+const method = z.enum(PAYMENT_METHODS, { error: "Escolha a forma de pagamento." });
+
 /**
  * An appointment. The barber (user) and the shop never come from here: they
  * come from the session (req.scope). Date and time are optional (now, in the
  * shop's time zone); each item's price is optional (the list price).
+ *
+ * Payment: `paymentMethod`, and optionally `split` (a second part in another
+ * method; the rest went by `paymentMethod`). `courtesy: true` = a free cut:
+ * no payment method, every price becomes 0. `allowDuplicate: true` saves even
+ * when the same appointment was launched a moment ago.
  */
-const body = z.strictObject({
-  items: z
-    .array(z.strictObject({ serviceId: z.uuid({ error: "Serviço inválido." }), priceCents: positiveCentsSchema.optional() }), { error: "Escolha pelo menos um serviço." })
-    .min(1, { error: "Escolha pelo menos um serviço." })
-    .max(APPOINTMENT_MAX_ITEMS, { error: `No máximo ${APPOINTMENT_MAX_ITEMS} serviços por atendimento.` }),
-  paymentMethod: z.enum(PAYMENT_METHODS, { error: "Escolha a forma de pagamento." }),
-  clientName: optionalTextSchema(CLIENT_NAME_MAX),
-  note: optionalTextSchema(APPOINTMENT_NOTE_MAX),
-  date: civilDateSchema.optional(),
-  time: z.string().refine(isClockTime, { error: "Hora inválida." }).optional(),
-});
+const body = z
+  .strictObject({
+    items: z
+      .array(z.strictObject({ serviceId: z.uuid({ error: "Serviço inválido." }), priceCents: positiveCentsSchema.optional() }), { error: "Escolha pelo menos um serviço." })
+      .min(1, { error: "Escolha pelo menos um serviço." })
+      .max(APPOINTMENT_MAX_ITEMS, { error: `No máximo ${APPOINTMENT_MAX_ITEMS} serviços por atendimento.` }),
+    paymentMethod: method.nullable().optional(),
+    split: z.strictObject({ method, amountCents: positiveCentsSchema }).nullable().optional(),
+    courtesy: z.boolean().optional(),
+    allowDuplicate: z.boolean().optional(),
+    clientName: optionalTextSchema(CLIENT_NAME_MAX),
+    note: optionalTextSchema(APPOINTMENT_NOTE_MAX),
+    date: civilDateSchema.optional(),
+    time: z.string().refine(isClockTime, { error: "Hora inválida." }).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.courtesy) {
+      if (value.paymentMethod) ctx.addIssue({ code: "custom", path: ["paymentMethod"], message: "Cortesia não tem forma de pagamento." });
+      if (value.split) ctx.addIssue({ code: "custom", path: ["split"], message: "Cortesia não tem forma de pagamento." });
+    } else if (!value.paymentMethod) {
+      ctx.addIssue({ code: "custom", path: ["paymentMethod"], message: "Escolha a forma de pagamento." });
+    }
+  });
 
 /** An appointment as the API receives it (after validation). */
 export type AppointmentInput = z.output<typeof body>;

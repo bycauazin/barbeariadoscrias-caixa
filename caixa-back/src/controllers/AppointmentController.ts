@@ -7,7 +7,7 @@ import { BaseController, type Handler } from "./BaseController.ts";
 /** Atendimentos and clientes: the barber's own (individual) data. */
 class AppointmentController extends BaseController {
   get routes() {
-    return { base: "/appointments", byId: "/appointments/:id", topServices: "/appointments/top-services", clients: "/clients", reports: "/reports" };
+    return { base: "/appointments", byId: "/appointments/:id", topServices: "/appointments/top-services", clients: "/clients", client: "/clients/:id", mergeClient: "/clients/:id/merge", reports: "/reports" };
   }
 
   day(): Handler {
@@ -51,6 +51,20 @@ class AppointmentController extends BaseController {
   report(): Handler {
     return async (req, res) => {
       this.ok(res, await ReportService.report(this.scope(req), this.input(req, forms.report.Query).query));
+    };
+  }
+
+  renameClient(): Handler {
+    return async (req, res) => {
+      const { params, body } = this.input(req, forms.client.Rename);
+      this.ok(res, await ClientService.rename(this.scope(req), params.id, body.name));
+    };
+  }
+
+  mergeClient(): Handler {
+    return async (req, res) => {
+      const { params, body } = this.input(req, forms.client.Merge);
+      this.ok(res, await ClientService.merge(this.scope(req), params.id, body.intoId));
     };
   }
 

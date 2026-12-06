@@ -1,6 +1,8 @@
 import AppointmentDao from "../daos/AppointmentDao.ts";
 import ClientDao from "../daos/ClientDao.ts";
+import { withTransaction } from "../database/transaction.ts";
 import { CLIENT_GONE_DAYS } from "../shared/constants.ts";
+import { AppError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.ts";
 import type { MemberScope } from "../shared/scope.ts";
 import { localDateTime } from "../utils/appointmentUtils.ts";
 import { addDays, dbToCivilDate } from "../utils/dateUtils.ts";
@@ -34,6 +36,46 @@ class ClientService {
       })
       .sort((a, b) => (b.lastVisit ?? "").localeCompare(a.lastVisit ?? "") || a.name.localeCompare(b.name, "pt-BR"));
   }
+
+  /**
+   * Fixes a client's name ("Joao" → "João"). When another client of the
+   * barber already has that name, answers 409 NAME_TAKEN with its id: the
+   * screen offers "Juntar" instead (two names for the same person).
+   */
+  async rename(scope: MemberScope, id: string, name: string) {
+    return withTransaction(async (tx) => {
+      const client = await ClientDao.find(scope, id, { tx });
+      if (!client) throw notFound();
+      const other = await ClientDao.findByName(scope, name, { tx });
+      if (other && other.id !== id) throw nameTaken(other.id, other.name);
+      try {
+        const row = await ClientDao.update(scope, id, { name }, { tx });
+        return { id: row.id, name: row.name };
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new ValidationError("Verifique os campos destacados.", { name: "Já existe um cliente com esse nome." });
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * "Juntar clientes": the same person written two ways. Every visit of `id`
+   * goes to `intoId` and `id` is deleted, in one action of the Histórico
+   * (Desfazer separates them again).
+   */
+  async merge(scope: MemberScope, id: string, intoId: string) {
+    if (id === intoId) throw new ValidationError("Verifique os campos destacados.", { intoId: "Escolha outro cliente." });
+    return withTransaction(async (tx) => {
+      const [from, into] = await Promise.all([ClientDao.find(scope, id, { tx }), ClientDao.find(scope, intoId, { tx })]);
+      if (!from || !into) throw notFound();
+      const { count } = await AppointmentDao.moveClient(scope, id, intoId, { tx });
+      await ClientDao.delete(scope, id, { tx });
+      return { id: into.id, name: into.name, moved: count };
+    });
+  }
 }
+
+const notFound = () => new NotFoundError("Cliente não encontrado.");
+const nameTaken = (id: string, name: string) => new AppError("NAME_TAKEN", `Você já tem um cliente “${name}”. Quer juntar os dois?`, 409, { name: "Já existe um cliente com esse nome.", existingId: id });
 
 export default new ClientService();

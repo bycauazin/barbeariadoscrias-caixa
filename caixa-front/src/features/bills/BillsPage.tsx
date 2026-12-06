@@ -1,17 +1,20 @@
-import { ArrowRightLeft, CalendarClock, Check, ChevronLeft, ChevronRight, Handshake, Megaphone, Plus, Receipt } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, Check, ChevronLeft, ChevronRight, CircleSlash, Handshake, Megaphone, Plus, Receipt } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { PageHeader } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
+import { useToast } from "@/components/ui/Toast";
+import { api } from "@/lib/api";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
 import { categoryOf, dayMonth, formatMonth, shiftMonth } from "@/lib/expenses";
 import { formatBRL } from "@/lib/money";
 import { paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
-import type { HistoryList, MonthBill, SharedExpense, SharedOverview } from "@/types/api";
+import type { HistoryList, MonthBill, SharedExpense, SharedOverview, Settlement } from "@/types/api";
 import { ExpenseSheet, PayBillSheet, SettlementSheet } from "./BillSheets";
 
 type Sheet = { kind: "expense"; expense?: SharedExpense } | { kind: "pay"; bill: MonthBill } | { kind: "settle" } | null;
@@ -42,6 +45,9 @@ export function BillsPage() {
   const { data, error, reload } = useApi<SharedOverview>(user?.shop ? "/shared" : null, { month: requested });
   const mural = useApi<HistoryList>(user?.shop ? "/history?scope=bills" : null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [removing, setRemoving] = useState<Settlement | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   if (!user?.shop) return <NoShop />;
 
   const month = data?.month ?? requested;
@@ -53,6 +59,32 @@ export function BillsPage() {
     void mural.reload();
   };
   const activePartners = data?.balance.partners.filter((p) => p.active).length ?? 1;
+
+  /** Runs a quick change (desmarcar "não houve", apagar acerto) and reloads. */
+  async function run(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(success);
+      done();
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+      setRemoving(null);
+    }
+  }
+
+  /** The payment of a fixed bill is an expense: open it to fix the amount or delete it ("desfazer o pagamento"). */
+  async function openPayment(expenseId: string) {
+    const local = data?.expenses.find((e) => e.id === expenseId);
+    if (local) return setSheet({ kind: "expense", expense: local });
+    try {
+      setSheet({ kind: "expense", expense: (await api<SharedExpense>(`/shared/expenses/${expenseId}`)).data });
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -154,6 +186,10 @@ export function BillsPage() {
                             <>
                               <Check className="inline size-3.5 text-pos" aria-hidden /> Pago por {b.payment.isMe ? "você" : b.payment.paidByName} em {dayMonth(b.payment.date)}
                             </>
+                          ) : b.status === "SKIPPED" ? (
+                            <>
+                              <CircleSlash className="inline size-3.5" aria-hidden /> Não houve este mês{b.skip?.isMe ? " (você marcou)" : ""}
+                            </>
                           ) : (
                             <span className={cn(late && "font-[600] text-neg")}>
                               {late ? "Vencida" : "A pagar"} · vence {dayMonth(b.dueDate)}
@@ -161,10 +197,25 @@ export function BillsPage() {
                           )}
                         </span>
                       </span>
-                      <span className="num shrink-0 text-[16px] font-[620]">{formatBRL(b.amountCents)}</span>
-                      {b.status === "PENDING" && b.active && (
+                      <span className={cn("num shrink-0 text-[16px] font-[620]", b.status === "SKIPPED" && "text-faint line-through")}>{formatBRL(b.amountCents)}</span>
+                      {b.status === "PENDING" && (
                         <Button variant="secondary" size="sm" onClick={() => setSheet({ kind: "pay", bill: b })}>
                           Eu paguei
+                        </Button>
+                      )}
+                      {b.status === "SKIPPED" && b.skip?.canUndo && month && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => run(() => api(`/shared/fixed-bills/${b.id}/unskip`, { method: "POST", body: { month } }), `${b.name} voltou para “a pagar”.`)}
+                        >
+                          Desfazer
+                        </Button>
+                      )}
+                      {b.payment?.isMe && (
+                        <Button variant="ghost" size="sm" onClick={() => b.payment && openPayment(b.payment.expenseId)}>
+                          Corrigir
                         </Button>
                       )}
                     </li>
@@ -225,7 +276,7 @@ export function BillsPage() {
               <SectionTitle>Acertos</SectionTitle>
               <ul className="sheet divide-y divide-rule">
                 {data.settlements.map((s) => (
-                  <li key={s.id} className="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-5">
+                  <li key={s.id} className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
                     <Handshake className="size-5 shrink-0 text-shared-text" aria-hidden />
                     <span className="min-w-0 flex-1 text-[14.5px]">
                       {s.from.isMe ? "Você" : s.from.name} pagou {s.to.isMe ? "você" : s.to.name}
@@ -234,6 +285,11 @@ export function BillsPage() {
                       </span>
                     </span>
                     <span className="num shrink-0 text-[16px] font-[620]">{formatBRL(s.amountCents)}</span>
+                    {s.canEdit && (
+                      <Button variant="ghost" size="sm" onClick={() => setRemoving(s)} aria-label={`Apagar o acerto de ${formatBRL(s.amountCents)}`}>
+                        Apagar
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -272,6 +328,15 @@ export function BillsPage() {
 
       {data && sheet?.kind === "expense" && <ExpenseSheet expense={sheet.expense} today={data.today} partners={activePartners} onClose={() => setSheet(null)} onSaved={done} />}
       {data && sheet?.kind === "pay" && month && <PayBillSheet bill={sheet.bill} month={month} today={data.today} onClose={() => setSheet(null)} onSaved={done} />}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        loading={busy}
+        confirmLabel="Apagar acerto"
+        title="Apagar este acerto?"
+        description={removing ? `${removing.from.isMe ? "Você" : removing.from.name} pagou ${formatBRL(removing.amountCents)} a ${removing.to.isMe ? "você" : removing.to.name}. O saldo entre os sócios volta a como era antes dele. Dá para desfazer no Histórico.` : ""}
+        onConfirm={() => removing && run(() => api(`/shared/settlements/${removing.id}`, { method: "DELETE" }), "Acerto apagado.")}
+      />
       {data && sheet?.kind === "settle" && <SettlementSheet balance={data.balance} today={data.today} onClose={() => setSheet(null)} onSaved={done} />}
     </div>
   );

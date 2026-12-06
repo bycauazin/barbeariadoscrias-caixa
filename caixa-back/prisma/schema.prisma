@@ -67,9 +67,11 @@ model User {
   auditLogs     AuditLog[]
   history       HistoryAction[]
 
-  memberships     ShopMember[]
-  invitesCreated  ShopInvite[] @relation("InviteCreatedBy")
-  invitesUsed     ShopInvite[] @relation("InviteUsedBy")
+  memberships          ShopMember[]
+  signupInvitesCreated SignupInvite[] @relation("SignupInviteCreatedBy")
+  signupInvitesUsed    SignupInvite[] @relation("SignupInviteUsedBy")
+  invitesCreated       ShopInvite[]   @relation("InviteCreatedBy")
+  invitesUsed          ShopInvite[]   @relation("InviteUsedBy")
 
   clients          Client[]
   appointments     Appointment[]
@@ -78,12 +80,13 @@ model User {
   telegram       TelegramLink?
   telegramDrafts TelegramDraft[]
 
-  expensesPaid     ShopExpense[]  @relation("ExpensePaidBy")
-  expenseShares    ExpenseShare[]
-  fixedBills       FixedBill[]    @relation("FixedBillCreatedBy")
-  settlementsSent  Settlement[]   @relation("SettlementFrom")
-  settlementsGot   Settlement[]   @relation("SettlementTo")
-  settlementsMade  Settlement[]   @relation("SettlementCreatedBy")
+  expensesPaid    ShopExpense[]   @relation("ExpensePaidBy")
+  expenseShares   ExpenseShare[]
+  fixedBills      FixedBill[]     @relation("FixedBillCreatedBy")
+  fixedBillSkips  FixedBillSkip[] @relation("FixedBillSkipCreatedBy")
+  settlementsSent Settlement[]    @relation("SettlementFrom")
+  settlementsGot  Settlement[]    @relation("SettlementTo")
+  settlementsMade Settlement[]    @relation("SettlementCreatedBy")
 
   @@index([demoExpiresAt])
   @@map("users")
@@ -209,10 +212,11 @@ model Shop {
   appointments     Appointment[]
   appointmentItems AppointmentItem[]
 
-  expenses      ShopExpense[]
-  expenseShares ExpenseShare[]
-  fixedBills    FixedBill[]
-  settlements   Settlement[]
+  expenses       ShopExpense[]
+  expenseShares  ExpenseShare[]
+  fixedBills     FixedBill[]
+  fixedBillSkips FixedBillSkip[]
+  settlements    Settlement[]
 
   @@map("shops")
 }
@@ -257,6 +261,27 @@ model ShopInvite {
   @@index([shopId])
   @@index([usedById])
   @@map("shop_invites")
+}
+
+/// "Link de cadastro": made by a platform admin for one person, who opens a
+/// shop of their own through it without waiting for approval, even with the
+/// public sign-up closed. Single use, expires in 7 days. `id` is the HMAC of
+/// the token in the link; the raw token is shown once to the admin. `label`
+/// is who it is for (a note for the admin only).
+model SignupInvite {
+  id          String    @id
+  label       String?
+  createdById String?   @map("created_by") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  usedById    String?   @map("used_by") @db.Uuid
+
+  createdBy User? @relation("SignupInviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  usedBy    User? @relation("SignupInviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("signup_invites")
 }
 
 // ─────────────────── Services and appointments (stage 2) ───────────────────
@@ -314,19 +339,24 @@ model Client {
 /// One appointment (individual): when, how it was paid, the services done
 /// (items, each with the price charged) and, optionally, the client.
 /// `date` is the civil day in the shop's time zone and `time` "HH:MM".
-/// `total_cents` = sum of the items (kept by the service, CHECK > 0).
+/// `total_cents` = sum of the items (kept by the service, CHECK >= 0).
+/// Paid in up to two methods: `split_method` + `split_cents` is the second
+/// part, the rest (total − split) went by `payment_method`. A "cortesia"
+/// (free cut) has total 0 and no payment method (CHECKs in SQL).
 model Appointment {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  shopId        String        @map("shop_id") @db.Uuid
-  userId        String        @map("user_id") @db.Uuid
-  date          DateTime      @db.Date
+  id            String         @id @default(uuid(7)) @db.Uuid
+  shopId        String         @map("shop_id") @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  date          DateTime       @db.Date
   time          String
-  paymentMethod PaymentMethod @map("payment_method")
-  clientId      String?       @map("client_id") @db.Uuid
+  paymentMethod PaymentMethod? @map("payment_method")
+  splitMethod   PaymentMethod? @map("split_method")
+  splitCents    Int?           @map("split_cents")
+  clientId      String?        @map("client_id") @db.Uuid
   note          String?
-  totalCents    Int           @map("total_cents")
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  totalCents    Int            @map("total_cents")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   shop   Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
   user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -442,18 +472,47 @@ model FixedBill {
   amountCents Int             @map("amount_cents")
   dueDay      Int             @map("due_day")
   startMonth  String          @map("start_month")
+  /// "YYYY-MM": the last month it shows (closed from the next one on). Null = no end.
+  /// Months before it that were not paid keep showing as "a pagar".
+  endMonth    String?         @map("end_month")
   active      Boolean         @default(true)
   createdById String?         @map("created_by") @db.Uuid
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  createdBy User?         @relation("FixedBillCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  shop      Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdBy User?           @relation("FixedBillCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   payments  ShopExpense[]
+  skips     FixedBillSkip[]
 
   @@unique([id, shopId])
   @@index([shopId])
   @@map("fixed_bills")
+}
+
+/// "Não houve este mês": a fixed bill that did not come in a month (the
+/// electricity bill that never arrived). It stops showing as "a pagar" in
+/// that month. One per bill and month; a skipped month cannot be paid (undo
+/// the skip first) and a paid month cannot be skipped.
+model FixedBillSkip {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  shopId      String   @map("shop_id") @db.Uuid
+  fixedBillId String   @map("fixed_bill_id") @db.Uuid
+  /// "YYYY-MM"
+  month       String
+  /// The bill's name then (the mural reads it).
+  billName    String   @map("bill_name")
+  createdById String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  fixedBill FixedBill @relation(fields: [fixedBillId, shopId], references: [id, shopId], onDelete: Cascade)
+  createdBy User?     @relation("FixedBillSkipCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([fixedBillId, month])
+  @@unique([id, shopId])
+  @@index([shopId])
+  @@map("fixed_bill_skips")
 }
 
 /// "Acerto": one partner paid another (cuts the balance between them).
@@ -523,23 +582,23 @@ enum HistoryScope {
 }
 
 model HistoryAction {
-  id        String       @id @default(uuid(7)) @db.Uuid
-  scope     HistoryScope
+  id          String       @id @default(uuid(7)) @db.Uuid
+  scope       HistoryScope
   /// The author. Null only on SHOP actions of an account that was deleted
   /// (CHECK in SQL): an individual action always goes with its owner.
-  userId    String?      @map("user_id") @db.Uuid
+  userId      String?      @map("user_id") @db.Uuid
   /// The shop the data belongs to (individual data also lives inside a shop).
-  shopId    String       @map("shop_id") @db.Uuid
+  shopId      String       @map("shop_id") @db.Uuid
   /// Author's name when the action was made (the shop's mural keeps it after the account goes).
-  authorName String      @default("") @map("author_name")
+  authorName  String       @default("") @map("author_name")
   /// What happened, in words ("Mudou o nome da barbearia para “Crias”").
-  summary   String
+  summary     String
   /// [{ model, id, before, after }]: before = null → created; after = null → deleted.
-  changes   Json
+  changes     Json
   /// SHOP actions on the shared bills (expenses, fixed bills, settlements): the shop's "mural".
-  sharedBills Boolean    @default(false) @map("shared_bills")
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  undoneAt  DateTime?    @map("undone_at") @db.Timestamptz(3)
+  sharedBills Boolean      @default(false) @map("shared_bills")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  undoneAt    DateTime?    @map("undone_at") @db.Timestamptz(3)
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   shop Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)

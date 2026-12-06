@@ -13,6 +13,7 @@ router.post(routes.loginTwoFactor, forms.auth.LoginTwoFactor.validate, AuthContr
 router.post(routes.logout, AuthController.logout());
 router.post(routes.demo, AuthController.openDemo());
 router.post(routes.register, forms.auth.Register.validate, AuthController.register());
+router.post(routes.signupInvitePreview, forms.shop.InviteToken.validate, AuthController.signupInvitePreview());
 router.post(routes.verifyEmail, forms.auth.TokenOnly.validate, AuthController.verifyEmail());
 router.post(routes.resendVerification, forms.auth.EmailOnly.validate, AuthController.resendVerification());
 router.post(routes.forgotPassword, forms.auth.EmailOnly.validate, AuthController.forgotPassword());

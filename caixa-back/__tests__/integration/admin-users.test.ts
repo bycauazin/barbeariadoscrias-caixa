@@ -94,3 +94,20 @@ describe("admin: users", () => {
     expect((await prisma.user.findUnique({ where: { id: ana.id } }))?.approvedAt).toBeNull();
   });
 });
+
+/** Token from the last e-mail sent to `to`, or from a link de cadastro URL. */
+const tokenIn = (text: string | undefined) => text?.match(/#token=([A-Za-z0-9_-]{43})/)?.[1] ?? "";
+const signupBody = { name: "Marcos", email: "marcos@example.com", password: "senha-super-segura-123", shopName: "Barbearia do Marcos", shopCity: "Recife" };
+
+describe("admin: links de cadastro", () => {
+  it("a cancelled link stops working; only admins make links", async () => {
+    const { agent } = await signedInAdmin();
+    const token = tokenIn((await agent.post("/api/v1/admin/signup-invites").set("Origin", ORIGIN).send({})).body.data.url);
+    const [link] = (await agent.get("/api/v1/admin/signup-invites")).body.data;
+    expect(link).toMatchObject({ label: null, status: "OPEN" });
+    expect((await agent.delete(`/api/v1/admin/signup-invites/${link.id}`).set("Origin", ORIGIN)).status).toBe(204);
+    expect((await request(app).post("/api/v1/auth/register").set("Origin", ORIGIN).send({ ...signupBody, signupToken: token })).body.code).toBe("INVALID_INVITE");
+    const someone = await createLoggedInUser();
+    expect((await someone.agent.post("/api/v1/admin/signup-invites").set("Origin", ORIGIN).send({})).status).toBe(404);
+  });
+});

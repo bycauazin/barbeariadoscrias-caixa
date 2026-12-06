@@ -135,6 +135,26 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect((await d.agent.get("/api/v1/clients")).status).toBe(403);
   },
 
+  "PATCH /clients/:id": async ({ a, b, c, d }) => {
+    await appointmentOf(a);
+    const client = await prisma.client.findFirstOrThrow({ where: { userId: a.user.id } });
+    for (const other of [b, c]) expect((await other.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido" })).status).toBe(404);
+    expect((await d.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido" })).status).toBe(403);
+    expect((await prisma.client.findUnique({ where: { id: client.id } }))?.name).toBe("João da Ana");
+  },
+
+  "POST /clients/:id/merge": async ({ a, b, c, d }) => {
+    await appointmentOf(a);
+    const client = await prisma.client.findFirstOrThrow({ where: { userId: a.user.id } });
+    // B's own client cannot swallow A's (nor A's go into B's): each sees only their own.
+    const mine = await prisma.client.create({ data: { shopId: client.shopId, userId: b.user.id, name: "Cliente do Bruno" } });
+    expect((await b.agent.post(`/api/v1/clients/${mine.id}/merge`).set("Origin", ORIGIN).send({ intoId: client.id })).status).toBe(404);
+    expect((await b.agent.post(`/api/v1/clients/${client.id}/merge`).set("Origin", ORIGIN).send({ intoId: mine.id })).status).toBe(404);
+    expect((await c.agent.post(`/api/v1/clients/${client.id}/merge`).set("Origin", ORIGIN).send({ intoId: mine.id })).status).toBe(404);
+    expect((await d.agent.post(`/api/v1/clients/${client.id}/merge`).set("Origin", ORIGIN).send({ intoId: mine.id })).status).toBe(403);
+    expect(await prisma.client.count()).toBe(2);
+  },
+
   "GET /onboarding": async ({ a, b, c, d }) => {
     await appointmentOf(a); // also gives shop 1 a service
     const done = async (member: TestUser) =>
@@ -151,7 +171,7 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect((await a.agent.get("/api/v1/reports")).body.data.totals.revenueCents).toBe(3000);
     for (const other of [b, c]) {
       const report = (await other.agent.get("/api/v1/reports")).body.data;
-      expect(report.totals).toEqual({ revenueCents: 0, count: 0, averageTicketCents: null });
+      expect(report.totals).toEqual({ revenueCents: 0, count: 0, courtesyCount: 0, averageTicketCents: null });
       expect(report.byService).toEqual([]);
       expect(report.topClients).toEqual([]);
       expect(report.goneClients).toEqual([]);
@@ -311,6 +331,26 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect((await prisma.shopExpense.findFirst())?.paidById).toBe(b.user.id);
   },
 
+  "POST /shared/fixed-bills/:id/skip": async ({ a, b, c, d }) => {
+    const bill = await billOf(a);
+    const month = shopMonth();
+    expect((await c.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/skip`).set("Origin", ORIGIN).send({ month })).status).toBe(404);
+    expect((await d.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/skip`).set("Origin", ORIGIN).send({ month })).status).toBe(403);
+    expect(await prisma.fixedBillSkip.count()).toBe(0);
+    // Any partner marks it (like paying).
+    expect((await b.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/skip`).set("Origin", ORIGIN).send({ month })).status).toBe(200);
+  },
+
+  "POST /shared/fixed-bills/:id/unskip": async ({ a, b, c, d }) => {
+    const bill = await billOf(a);
+    const month = shopMonth();
+    expect((await a.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/skip`).set("Origin", ORIGIN).send({ month })).status).toBe(200);
+    expect((await b.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/unskip`).set("Origin", ORIGIN).send({ month })).status).toBe(403);
+    expect((await c.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/unskip`).set("Origin", ORIGIN).send({ month })).status).toBe(404);
+    expect((await d.agent.post(`/api/v1/shared/fixed-bills/${bill.id}/unskip`).set("Origin", ORIGIN).send({ month })).status).toBe(403);
+    expect(await prisma.fixedBillSkip.count()).toBe(1);
+  },
+
   "POST /shared/settlements": async ({ a, b, c, d, shop1 }) => {
     const body = { partnerId: a.user.id, direction: "PAID", amountCents: 1000, paymentMethod: "PIX" };
     // C cannot settle with someone of another shop; D has no shop.
@@ -336,6 +376,11 @@ async function expenseOf(member: TestUser, amountCents: number): Promise<{ id: s
   const res = await member.agent.post("/api/v1/shared/expenses").set("Origin", ORIGIN).send({ description: "Lâminas da Ana", category: "BLADES", amountCents });
   expect(res.status).toBe(201);
   return res.body.data;
+}
+
+/** This month in the shops' time zone (the default one), "YYYY-MM". */
+function shopMonth(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
 }
 
 /** A fixed bill registered by the member. */

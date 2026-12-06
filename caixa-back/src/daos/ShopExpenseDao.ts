@@ -38,6 +38,12 @@ class ShopExpenseDao extends ShopDataDao<"shopExpense"> {
   }
 
   /** The payments of fixed bills in one month. */
+  /** The latest month a fixed bill was paid ("YYYY-MM"), or null. */
+  async lastBillMonth(scope: ShopScope, fixedBillId: string, options: DaoOptions = {}): Promise<string | null> {
+    const row = await this.db(options).shopExpense.findFirst({ where: { ...shopFilter(scope), fixedBillId }, orderBy: { billMonth: "desc" }, select: { billMonth: true } });
+    return row?.billMonth ?? null;
+  }
+
   paymentsOfMonth(scope: ShopScope, month: string, options: DaoOptions = {}) {
     return this.db(options).shopExpense.findMany({ where: { ...shopFilter(scope), billMonth: month, fixedBillId: { not: null } } });
   }

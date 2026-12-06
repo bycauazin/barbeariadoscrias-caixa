@@ -1,4 +1,4 @@
-import type { Appointment } from "@prisma/client";
+import type { Appointment, PaymentMethod } from "@prisma/client";
 import AppointmentDao, { type AppointmentWithDetails } from "../daos/AppointmentDao.ts";
 import AppointmentItemDao from "../daos/AppointmentItemDao.ts";
 import ClientDao from "../daos/ClientDao.ts";
@@ -7,23 +7,36 @@ import { withTransaction } from "../database/transaction.ts";
 import type { Tx } from "../database/types.ts";
 import type { AppointmentInput } from "../forms/appointment/Save.ts";
 import { APPOINTMENT_MAX_DAYS_BACK, PAYMENT_METHODS, TOP_SERVICES_DAYS } from "../shared/constants.ts";
-import { NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.ts";
+import { AppError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.ts";
 import { withoutHistory } from "../shared/history.ts";
 import type { MemberScope, Scope } from "../shared/scope.ts";
-import { appointmentTotal, dayClosing, localDateTime } from "../utils/appointmentUtils.ts";
+import { appointmentTotal, dayClosing, localDateTime, paymentParts, splitError } from "../utils/appointmentUtils.ts";
 import { addDays, civilDateToDb, dbToCivilDate } from "../utils/dateUtils.ts";
 
 const notFound = () => new NotFoundError("Atendimento não encontrado.");
+const fieldError = (field: string, message: string) => new ValidationError("Verifique os campos destacados.", { [field]: message });
+
+/** How long a same appointment counts as "parece repetido" (a double tap, two phones, a retry). */
+const DUPLICATE_WINDOW_MS = 3 * 60_000;
+/** An edit this long after the launch shows as "editado". */
+const EDITED_AFTER_MS = 2_000;
 
 const toDto = (a: AppointmentWithDetails) => ({
   id: a.id,
   date: dbToCivilDate(a.date),
   time: a.time,
   paymentMethod: a.paymentMethod,
+  split: a.splitMethod && a.splitCents ? { method: a.splitMethod, amountCents: a.splitCents } : null,
+  courtesy: a.paymentMethod === null,
+  /** Each part of the payment ([] for a cortesia). */
+  payments: paymentParts(a).map((p) => ({ method: p.method as PaymentMethod, amountCents: p.cents })),
   client: a.client ? { id: a.client.id, name: a.client.name } : null,
   note: a.note,
   totalCents: a.totalCents,
   items: a.items.map((i) => ({ id: i.id, serviceId: i.serviceId, name: i.name, priceCents: i.priceCents })),
+  createdAt: a.createdAt.toISOString(),
+  updatedAt: a.updatedAt.toISOString(),
+  edited: a.updatedAt.getTime() - a.createdAt.getTime() > EDITED_AFTER_MS,
 });
 
 /** An appointment as the screens get it. */
@@ -54,7 +67,7 @@ class AppointmentService {
   async listDay(scope: MemberScope, date = this.today(scope)) {
     const rows = await AppointmentDao.listDay(scope, date);
     const appointments = rows.map(toDto);
-    return { date, today: this.today(scope), appointments, closing: dayClosing(appointments, PAYMENT_METHODS) };
+    return { date, today: this.today(scope), appointments, closing: dayClosing(rows, PAYMENT_METHODS) };
   }
 
   async get(scope: Scope, id: string): Promise<AppointmentDto> {
@@ -66,6 +79,7 @@ class AppointmentService {
   async create(scope: MemberScope, input: AppointmentInput): Promise<AppointmentDto> {
     return withTransaction(async (tx) => {
       const { data, items } = await this.build(scope, input, null, tx);
+      if (!input.allowDuplicate) await this.refuseDuplicate(scope, data, items, tx);
       const appointment = await AppointmentDao.create(scope, data, { tx });
       await AppointmentItemDao.createMany(scope, items.map((i) => ({ ...i, appointmentId: appointment.id })), { tx });
       return toDto(mustExist(await AppointmentDao.findWithDetails(scope, appointment.id, { tx })));
@@ -103,6 +117,28 @@ class AppointmentService {
   // ───── helpers ─────
 
   /**
+   * "Parece repetido": the same services, payment, client and time launched
+   * on the same day in the last few minutes (a double tap, the app and the
+   * bot, a retry after the signal dropped). 409 DUPLICATE; the screen asks
+   * and sends `allowDuplicate` when it really was another client.
+   */
+  async refuseDuplicate(scope: MemberScope, data: Awaited<ReturnType<AppointmentService["build"]>>["data"], items: { serviceId: string; priceCents: number }[], tx: Tx): Promise<void> {
+    const since = new Date(Date.now() - DUPLICATE_WINDOW_MS);
+    const recent = await AppointmentDao.listRecentSame(scope, dbToCivilDate(data.date), data.totalCents, since, { tx });
+    const key = (list: readonly { serviceId: string | null; priceCents: number }[]) => list.map((i) => `${i.serviceId}:${i.priceCents}`).sort().join("|");
+    const same = recent.find(
+      (a) =>
+        a.time === data.time &&
+        a.paymentMethod === data.paymentMethod &&
+        a.splitMethod === data.splitMethod &&
+        a.splitCents === data.splitCents &&
+        a.clientId === data.clientId &&
+        key(a.items) === key(items),
+    );
+    if (same) throw new AppError("DUPLICATE", `Você já lançou esse mesmo atendimento às ${same.time}.`, 409, { duplicateOf: same.id });
+  }
+
+  /**
    * Turns the request into rows. Date and time default to now in the shop's
    * time zone (or, when editing, to the appointment's own). The services must
    * be the shop's; each item keeps the name and the price charged.
@@ -117,18 +153,25 @@ class AppointmentService {
     const ids = [...new Set(input.items.map((i) => i.serviceId))];
     const services = new Map((await ServiceDao.findMany(scope, ids, { tx })).map((s) => [s.id, s]));
     if (services.size !== ids.length) throw new ValidationError("Verifique os campos destacados.", { items: "Serviço não encontrado. Recarregue a lista." });
+    const courtesy = input.courtesy === true;
     const items = input.items.map((item, position) => {
       const service = services.get(item.serviceId);
       if (!service) throw new Error("Service checked above went missing.");
-      return { serviceId: service.id, name: service.name, priceCents: item.priceCents ?? service.priceCents, position };
+      return { serviceId: service.id, name: service.name, priceCents: courtesy ? 0 : (item.priceCents ?? service.priceCents), position };
     });
+    const totalCents = appointmentTotal(items);
+    const paymentMethod = courtesy ? null : (input.paymentMethod ?? null);
+    if (!courtesy && !paymentMethod) throw fieldError("paymentMethod", "Escolha a forma de pagamento.");
+    const split = courtesy ? null : (input.split ?? null);
+    const badSplit = paymentMethod ? splitError(totalCents, paymentMethod, split) : null;
+    if (badSplit) throw fieldError("split", badSplit);
 
     let clientId = current?.clientId ?? null;
     if (input.clientName !== undefined) clientId = input.clientName ? await this.clientIdFor(scope, input.clientName, tx) : null;
     const note = input.note !== undefined ? input.note : (current?.note ?? null);
 
     return {
-      data: { date: civilDateToDb(date), time, paymentMethod: input.paymentMethod, clientId, note, totalCents: appointmentTotal(items) },
+      data: { date: civilDateToDb(date), time, paymentMethod, splitMethod: split?.method ?? null, splitCents: split?.amountCents ?? null, clientId, note, totalCents },
       items,
     };
   }

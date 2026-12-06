@@ -147,12 +147,18 @@ function textRight(heading: Element | null) {
 }
 
 /**
- * Scrolling down, the pole comes along to the second section and lands right beside the end of the Telegram
- * heading (#pole-dock gives the height and the room; the text gives the side). On the way it really moves
- * on the screen: it goes down from where it was to 60% of the screen, along an arc, leaning, and shrinks.
- * Scrolling back up brings it home. Read from the page on each frame, so it follows any layout. Off under
- * reduced motion.
+ * Scrolling down, the pole flies to the second section and lands right beside the end of the Telegram
+ * heading (#pole-dock gives the height and the room; the text gives the side): along an arc, leaning, and
+ * shrinking. The flight keeps its own time (as the notebook on bycauazin.com.br): the scroll only says where
+ * it should be, and it goes there on its own, smooth, whatever the scroll speed. It leaves when the dock comes
+ * up past 80% of the screen and comes home when the dock goes back below 90% (the 10% gap keeps it from going
+ * back and forth near the point). Parked, it is held to its place on the page (scrolls with the text).
+ * Read from the page on each frame, so it follows any layout. Off under reduced motion.
  */
+const FLY_AT = 0.8;
+const FLY_GAP = 0.1;
+const FLY_SECONDS = 1.2;
+
 function usePoleDock(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [moved, setMoved] = useState(false);
@@ -161,8 +167,11 @@ function usePoleDock(enabled: boolean) {
     const slot = stage?.parentElement;
     if (!stage || !slot || !enabled || prefersReducedMotion()) return undefined;
     let raf = 0;
-    const place = () => {
+    // pos: 0 = home, 1 = docked. A flight goes from `from` to `target`, starting at `start` (seconds).
+    const flight = { pos: -1, from: 0, target: 0, start: 0, dur: 0 };
+    const place = (nowMs: number) => {
       raf = 0;
+      const now = nowMs / 1000;
       const y = window.scrollY;
       const vh = window.innerHeight;
       const a = slot.getBoundingClientRect();
@@ -178,22 +187,34 @@ function usePoleDock(enabled: boolean) {
         x: end === null ? b.left + b.width / 2 : Math.min(b.right - b.width / 2, end + 12 + b.width / 2),
         y: b.top + y + b.height / 2,
       };
-      const landY = Math.max(home.y, vh * 0.6); // where on the screen it lands (it was at home.y with the page on top)
-      const s1 = dock.y - landY; // the scroll at which it lands
-      if (s1 <= 0) {
+      if (dock.y <= home.y) {
         stage.style.transform = "";
         return;
       }
-      const t = Math.min(1, Math.max(0, y / s1));
+      const dockOnScreen = b.top + b.height / 2;
+      const target = dockOnScreen < vh * (FLY_AT + (flight.target === 1 ? FLY_GAP : 0)) ? 1 : 0;
+      if (flight.pos < 0) flight.pos = flight.from = flight.target = target; // opened mid-page: no flight
+      if (target !== flight.target) {
+        flight.from = flight.pos;
+        flight.target = target;
+        flight.start = now;
+        flight.dur = Math.max(0.45, Math.abs(target - flight.from) * FLY_SECONDS); // turning back midway: shorter
+      }
+      const f = flight.dur ? Math.min(1, Math.max(0, (now - flight.start) / flight.dur)) : 1;
+      const ease = f < 0.5 ? 4 * f ** 3 : 1 - (-2 * f + 2) ** 3 / 2; // in-out cubic
+      flight.pos = flight.from + (flight.target - flight.from) * ease;
+      const t = flight.pos;
       const e = t * t * (3 - 2 * t);
       const arc = Math.sin(Math.PI * t);
       const dx = (dock.x - home.x) * e - arc * Math.min(56, window.innerWidth * 0.12);
       const dy = (dock.y - home.y) * t;
       const scale = 1 + e * (b.height / a.height - 1);
+      const flying = f < 1;
       stage.style.transform = t > 0 ? `translate3d(${dx}px, ${dy}px, 0) rotate(${(-arc * 14).toFixed(2)}deg) scale(${scale})` : "";
       stage.style.setProperty("--p", t.toFixed(3));
-      stage.toggleAttribute("data-moving", t > 0 && t < 1);
+      stage.toggleAttribute("data-moving", flying && t > 0 && t < 1);
       setMoved(t > 0.02);
+      if (flying) raf = requestAnimationFrame(place); // keeps going on its own until it lands
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(place);

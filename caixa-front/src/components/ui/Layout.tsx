@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
 import { HelpButton, HelpPanel } from "./Help";
@@ -33,12 +34,32 @@ export function Card({ className, children, ...props }: HTMLAttributes<HTMLEleme
   );
 }
 
-export function CardHeader({ title, description, actions, className }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; className?: string }) {
+export function CardHeader({
+  title,
+  description,
+  actions,
+  icon: Icon,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  /** Optional: a small icon in a square before the title. */
+  icon?: LucideIcon;
+  className?: string;
+}) {
   return (
     <div className={cn("flex items-start justify-between gap-4 border-b border-rule px-5 py-4", className)}>
-      <div>
-        <h2 className="text-[15px] font-[620]">{title}</h2>
-        {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+      <div className="flex min-w-0 items-start gap-3">
+        {Icon && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sunk text-ink" aria-hidden>
+            <Icon className="size-4" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className={cn("text-[15px] font-[620]", Icon && "leading-8")}>{title}</h2>
+          {description && <p className={cn("text-sm text-muted", Icon ? "-mt-1" : "mt-0.5")}>{description}</p>}
+        </div>
       </div>
       {actions}
     </div>

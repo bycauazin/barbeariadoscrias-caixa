@@ -134,7 +134,11 @@ export function ExpenseSheet({ expense, today, partners, onClose, onSaved }: { e
   );
 }
 
-/** "Eu paguei" a fixed bill of the month: it becomes that month's expense, split among the partners. */
+/**
+ * "Eu paguei" a fixed bill of the month: it becomes that month's expense,
+ * split among the partners. Or "Não houve este mês" (the bill did not come):
+ * it stops showing as "a pagar" in that month.
+ */
 export function PayBillSheet({ bill, month, today, onClose, onSaved }: { bill: MonthBill; month: string; today: string; onClose: () => void; onSaved: () => void }) {
   const [amountCents, setAmount] = useState(bill.currentAmountCents);
   const [date, setDate] = useState(today.startsWith(month) ? today : bill.dueDate < today ? bill.dueDate : today);
@@ -170,6 +174,17 @@ export function PayBillSheet({ bill, month, today, onClose, onSaved }: { bill: M
         </Field>
       </div>
       {errors.month && <p className="mt-2 text-[13px] text-negative">{errors.month}</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-rule pt-3">
+        <span className="text-[13px] text-muted">A conta não veio neste mês?</span>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => submit(() => api(`/shared/fixed-bills/${bill.id}/skip`, { method: "POST", body: { month } }), `Marcado: não houve ${bill.name} em ${formatMonth(month)}.`)}
+          className="min-h-11 rounded-sm px-1 text-[13.5px] font-[600] text-shared-text underline-offset-4 hover:underline disabled:opacity-50"
+        >
+          Não houve este mês
+        </button>
+      </div>
     </Dialog>
   );
 }
@@ -186,6 +201,10 @@ export function SettlementSheet({ balance, today, onClose, onSaved }: { balance:
   const [date, setDate] = useState(today);
   const { errors, saving, submit } = useSubmit(onSaved);
   const partner = others.find((p) => p.id === partnerId);
+  // What the balance says between me and this partner, in the direction chosen: warn when the acerto goes past it.
+  const owed =
+    balance.debts.find((d) => (direction === "PAID" ? d.from.isMe && d.to.id === partnerId : d.to.isMe && d.from.id === partnerId))?.amountCents ?? 0;
+  const over = partner && amountCents > owed ? amountCents - owed : 0;
 
   return (
     <Dialog
@@ -267,6 +286,18 @@ export function SettlementSheet({ balance, today, onClose, onSaved }: { balance:
           ))}
         </div>
         {errors.paymentMethod && <p className="text-[13px] text-negative">{errors.paymentMethod}</p>}
+        {over > 0 && partner && (
+          <p role="status" className="rounded-sm bg-sunk px-3 py-2.5 text-[13.5px] text-ink-2">
+            {owed === 0
+              ? direction === "PAID"
+                ? `Hoje você não deve nada a ${partner.name}. Com esse acerto, ${partner.name} passa a te dever ${formatBRL(over)}.`
+                : `Hoje ${partner.name} não te deve nada. Com esse acerto, você passa a dever ${formatBRL(over)} a ${partner.name}.`
+              : direction === "PAID"
+                ? `Você deve ${formatBRL(owed)} a ${partner.name}. Pagando ${formatBRL(amountCents)}, ${partner.name} passa a te dever ${formatBRL(over)}.`
+                : `${partner.name} te deve ${formatBRL(owed)}. Recebendo ${formatBRL(amountCents)}, você passa a dever ${formatBRL(over)} a ${partner.name}.`}{" "}
+            Confira o valor.
+          </p>
+        )}
       </div>
     </Dialog>
   );

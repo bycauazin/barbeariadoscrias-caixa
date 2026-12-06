@@ -42,6 +42,7 @@ import RateLimitService from "./security/RateLimitService.ts";
 import SessionService, { type RequestMeta, type SessionUser, type ValidatedSession } from "./security/SessionService.ts";
 import TwoFactorService from "./security/TwoFactorService.ts";
 import ShopService from "./ShopService.ts";
+import SignupInviteService from "./SignupInviteService.ts";
 import UserService from "./UserService.ts";
 
 const invalidCredentials = () => new AppError("INVALID_CREDENTIALS", "E-mail ou senha incorretos.", 401);
@@ -194,14 +195,21 @@ class AuthService {
    *   person). The invite is reserved now and the partner joins the shop when
    *   the e-mail is confirmed. An invalid invite is said openly: the token is
    *   the secret, not the e-mail.
+   * - a platform admin's "link de cadastro" (`signupToken`) with the shop's
+   *   name and city: no approval; the shop is created when the e-mail is confirmed.
+   * With SIGNUP_ENABLED=false only the two links still work.
    */
-  async register({ name, email, password, inviteToken, shopName, shopCity }: Validated<typeof Register>["body"], { ipAddress = null }: RequestMeta = {}): Promise<{ email: string }> {
-    if (!env.SIGNUP_ENABLED) throw new ForbiddenError("O cadastro está fechado no momento.");
+  async register({ name, email, password, inviteToken, signupToken, shopName, shopCity }: Validated<typeof Register>["body"], { ipAddress = null }: RequestMeta = {}): Promise<{ email: string }> {
+    if (!env.SIGNUP_ENABLED && !inviteToken && !signupToken) throw new ForbiddenError("O cadastro está fechado no momento.");
     if (ipAddress) {
       await RateLimitService.hit(`register-ip:${ipAddress}`, SIGNUP_MAX_PER_IP, SIGNUP_WINDOW_MINUTES, "Muitos cadastros feitos daqui. Tente de novo mais tarde.");
     }
     await RateLimitService.hit(`register:${email}`, EMAIL_ACTION_MAX_PER_ADDRESS, EMAIL_ACTION_WINDOW_MINUTES, `Muitos pedidos seguidos. Aguarde ${EMAIL_ACTION_WINDOW_MINUTES} minutos e tente novamente.`);
     if (inviteToken) await ShopService.preview(inviteToken, { ipAddress }); // a bad invite fails before anything else
+    if (signupToken) {
+      await ShopService.limitInviteUse(ipAddress);
+      await SignupInviteService.assertOpen(signupToken);
+    }
 
     if (isDemoEmail(email)) return { email };
     const existing = await UserDao.findByEmail(email);
@@ -215,7 +223,11 @@ class AuthService {
     try {
       user = inviteToken
         ? await UserService.create({ email, name, password, verified: false, approved: true }, (tx, created) => ShopService.claimForSignup(inviteToken, created.id, { tx }))
-        : await UserService.create({ email, name, password, verified: false, approved: false, pendingShop: { name: shopName, city: shopCity } });
+        : signupToken
+          ? await UserService.create({ email, name, password, verified: false, approved: true, pendingShop: { name: shopName, city: shopCity } }, (tx, created) =>
+              SignupInviteService.claim(signupToken, created.id, { tx }),
+            )
+          : await UserService.create({ email, name, password, verified: false, approved: false, pendingShop: { name: shopName, city: shopCity } });
     } catch (error) {
       // Two sign-ups for the same address at once: answer like any other.
       if (error instanceof ConflictError && error.message.startsWith("Já existe um usuário")) return { email };
@@ -238,8 +250,8 @@ class AuthService {
       const firstTime = !current.emailVerifiedAt;
       if (firstTime) await UserDao.updateById(current.id, { emailVerifiedAt: new Date() }, { tx });
       await AuditService.record({ userId: current.id, action: "auth.email_verified", entityType: "user", entityId: current.id }, { tx });
-      // Only the first confirmation turns the invite into a membership.
-      if (firstTime && current.approvedAt) await this.joinInvitedShop(current.id, { tx });
+      // Only the first confirmation turns the invite (or the link de cadastro) into a membership.
+      if (firstTime && current.approvedAt) await this.finishLinkSignup(current, { tx });
       return current;
     });
     if (user.approvedAt) return { pendingApproval: false };
@@ -257,6 +269,12 @@ class AuthService {
    * password reset by e-mail): the person becomes a partner of the shop whose
    * invite they reserved. A full shop must not block it: they sign in without one.
    */
+  async finishLinkSignup(user: User, options: { tx: Tx }): Promise<void> {
+    // A "link de cadastro" asked for a shop of its own (approved already): it is created now.
+    if (user.pendingShopName) await ShopService.createForApprovedUser(user, options);
+    else await this.joinInvitedShop(user.id, options);
+  }
+
   async joinInvitedShop(userId: string, options: { tx: Tx }): Promise<void> {
     const full = await ShopService.joinClaimed(userId, options).then(
       () => false,
@@ -294,7 +312,7 @@ class AuthService {
       const current = await UserDao.getById(record.userId, { tx });
       await UserDao.updateById(current.id, { passwordHash, emailVerifiedAt: current.emailVerifiedAt ?? new Date() }, { tx });
       // The link proved the e-mail: an invite sign-up that never opened the confirmation joins its shop now.
-      if (!current.emailVerifiedAt && current.approvedAt) await this.joinInvitedShop(current.id, { tx });
+      if (!current.emailVerifiedAt && current.approvedAt) await this.finishLinkSignup(current, { tx });
       await AuthTokenService.revokeAll(current.id, "PASSWORD_RESET", { tx });
       await AuditService.record({ userId: current.id, action: "auth.password_reset", entityType: "user", entityId: current.id }, { tx });
       return current;

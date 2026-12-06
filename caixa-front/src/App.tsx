@@ -26,6 +26,7 @@ const router = createBrowserRouter(
     { path: "/confirmar-email", lazy: page(() => import("@/pages/EmailLinkPages"), "VerifyEmailPage") },
     { path: "/confirmar-novo-email", lazy: page(() => import("@/pages/EmailLinkPages"), "ConfirmEmailChangePage") },
     { path: "/convite", lazy: page(() => import("@/features/shop/InvitePage"), "InvitePage") },
+    { path: "/cadastro", lazy: page(() => import("@/pages/SignupLinkPage"), "SignupLinkPage") },
     {
       element: <RequireAuth />,
       children: [

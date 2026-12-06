@@ -55,7 +55,7 @@ describe("numbers", () => {
         { serviceId: "s2", name: "Barba", priceCents: 1500 },
       ]),
     ];
-    expect(totalsOf(rows)).toEqual({ revenueCents: 8500, count: 2, averageTicketCents: 4250 });
+    expect(totalsOf(rows)).toEqual({ revenueCents: 8500, count: 2, courtesyCount: 0, averageTicketCents: 4250 });
     expect(byService(rows)).toEqual([
       { name: "Corte", count: 2, revenueCents: 7000 },
       { name: "Barba", count: 1, revenueCents: 1500 },

@@ -23,7 +23,9 @@ import InviteToken from "./shop/InviteToken.ts";
 import ShopUpdate from "./shop/Update.ts";
 import { ServiceCreate, ServiceReorder, ServiceUpdate } from "./service/Save.ts";
 import { AppointmentCreate, AppointmentDay, AppointmentUpdate } from "./appointment/Save.ts";
-import { ExpenseCreate, ExpenseUpdate, FixedBillCreate, FixedBillPay, FixedBillUpdate, SettlementCreate, SharedMonth } from "./shared-bills/Save.ts";
+import { ClientMerge, ClientRename } from "./client/Save.ts";
+import { SignupInviteById, SignupInviteCreate } from "./admin/SignupInvite.ts";
+import { ExpenseCreate, ExpenseUpdate, FixedBillCreate, FixedBillPay, FixedBillSkip, FixedBillUpdate, SettlementCreate, SharedMonth } from "./shared-bills/Save.ts";
 
 const forms = {
   shared: { ById },
@@ -37,8 +39,10 @@ const forms = {
   },
   shop: { Update: ShopUpdate, InviteToken },
   history: { List: HistoryList },
+  admin: { SignupInviteCreate, SignupInviteById },
   service: { Create: ServiceCreate, Update: ServiceUpdate, Reorder: ServiceReorder },
   appointment: { Create: AppointmentCreate, Update: AppointmentUpdate, Day: AppointmentDay },
+  client: { Rename: ClientRename, Merge: ClientMerge },
   report: { Query: ReportQuery },
   bills: {
     Month: SharedMonth,
@@ -47,6 +51,7 @@ const forms = {
     FixedBillCreate,
     FixedBillUpdate,
     FixedBillPay,
+    FixedBillSkip,
     SettlementCreate,
   },
 };

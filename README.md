@@ -31,7 +31,7 @@ próprio no Neon. As variáveis ficam no painel da Vercel, nunca em arquivo:
 | `APP_ORIGIN` | o endereço do site |
 | `MAIL_PROVIDER`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (ou `RESEND_API_KEY`) | envio de e-mails |
 | `TRUST_PROXY` | `"true"` (a Vercel fica na frente; sem isso o limite de tentativas vale para todos juntos) |
-| `SIGNUP_ENABLED` | `"false"` para fechar o cadastro público |
+| `SIGNUP_ENABLED` | `"false"` para fechar o cadastro público (convite de sócio e link de cadastro do admin continuam funcionando) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | bot próprio criado no @BotFather (opcional) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | leitura inteligente do bot (opcional) |
 

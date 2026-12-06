@@ -1,4 +1,4 @@
-import { ChevronDown, Minus, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, Gift, Minus, Plus, Split, Trash2, X } from "lucide-react";
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +11,7 @@ import { serviceIcon } from "@/features/services/service-icons";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
-import { PAYMENT_METHODS } from "@/lib/payments";
+import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import type { Appointment, AppointmentRequest, ClientList, PaymentMethod, ServiceItem, ServiceList, TopServices } from "@/types/api";
 
@@ -19,6 +19,9 @@ import type { Appointment, AppointmentRequest, ClientList, PaymentMethod, Servic
 /** serviceId is null only in theory: a service already used is deactivated, never deleted (ServiceService.remove). */
 type Line = { key: number; serviceId: string | null; name: string; icon: string | null; priceCents: number };
 let lineKey = 0;
+const STAMP = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const stamp = (iso: string) => STAMP.format(new Date(iso)).replace(",", " às");
+const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const newLine = (service: ServiceItem): Line => ({ key: ++lineKey, serviceId: service.id, name: service.name, icon: service.icon, priceCents: service.priceCents });
 
 /**
@@ -26,6 +29,11 @@ const newLine = (service: ServiceItem): Line => ({ key: ++lineKey, serviceId: se
  * the payment, tap Salvar — three taps for a simple cut. Each line's price
  * starts at the list price and can be changed (a discount). Client, time and
  * note are optional. The total shown is only a preview: the API computes it.
+ *
+ * The loose ends: "Cortesia" (a free cut, no payment), "Dividir" (part in
+ * one method, part in another), "parece repetido" (the API answers 409
+ * DUPLICATE and the barber confirms), and an edit that moves the appointment
+ * to another day says so.
  */
 export function AppointmentSheet({
   appointment,
@@ -51,6 +59,9 @@ export function AppointmentSheet({
     appointment ? appointment.items.map((i) => ({ key: ++lineKey, serviceId: i.serviceId, name: i.name, icon: null, priceCents: i.priceCents })) : [],
   );
   const [payment, setPayment] = useState<PaymentMethod | null>(appointment?.paymentMethod ?? null);
+  const [courtesy, setCourtesy] = useState(appointment?.courtesy ?? false);
+  const [split, setSplit] = useState<{ method: PaymentMethod | null; amountCents: number } | null>(appointment?.split ?? null);
+  const [duplicate, setDuplicate] = useState<string | null>(null);
   const [clientName, setClientName] = useState(appointment?.client?.name ?? "");
   const [note, setNote] = useState(appointment?.note ?? "");
   const [when, setWhen] = useState({ date: appointment?.date ?? date, time: appointment?.time ?? "" });
@@ -66,18 +77,19 @@ export function AppointmentSheet({
   }, [services.data, top.data]);
 
   const count = (serviceId: string | null) => lines.filter((l) => l.serviceId === serviceId).length;
-  const total = lines.reduce((sum, l) => sum + l.priceCents, 0);
-  const ready = lines.length > 0 && payment && lines.every((l) => l.priceCents > 0);
+  const total = courtesy ? 0 : lines.reduce((sum, l) => sum + l.priceCents, 0);
+  const splitOk = !split || (split.method !== null && split.method !== payment && split.amountCents > 0 && split.amountCents < total);
+  const ready = lines.length > 0 && (courtesy || (payment && lines.every((l) => l.priceCents > 0) && splitOk));
 
   function add(service: ServiceItem) {
     if (lines.length >= 10) return toast.error("No máximo 10 serviços por atendimento.");
     setLines((current) => [...current, newLine(service)]);
   }
 
-  async function save(event?: FormEvent) {
+  async function save(event?: FormEvent, allowDuplicate = false) {
     event?.preventDefault();
-    if (!ready || !payment) {
-      setErrors({ items: lines.length === 0 ? "Escolha pelo menos um serviço." : undefined, paymentMethod: payment ? undefined : "Escolha a forma de pagamento." });
+    if (!ready) {
+      setErrors({ items: lines.length === 0 ? "Escolha pelo menos um serviço." : undefined, paymentMethod: payment || courtesy ? undefined : "Escolha a forma de pagamento." });
       return;
     }
     setSaving(true);
@@ -85,7 +97,10 @@ export function AppointmentSheet({
     const body: AppointmentRequest = {
       // A null serviceId (see Line) is sent as is; the API answers "Serviço inválido".
       items: lines.map((l) => ({ serviceId: l.serviceId as string, priceCents: l.priceCents })),
-      paymentMethod: payment,
+      paymentMethod: courtesy ? null : payment,
+      courtesy,
+      split: !courtesy && split?.method ? { method: split.method, amountCents: split.amountCents } : null,
+      allowDuplicate,
       clientName: clientName.trim() || null,
       note: note.trim() || null,
     };
@@ -94,15 +109,22 @@ export function AppointmentSheet({
       if (when.time) body.time = when.time;
     }
     try {
-      await api(appointment ? `/appointments/${appointment.id}` : "/appointments", { method: editing ? "PUT" : "POST", body });
-      toast.success(editing ? "Atendimento atualizado." : `Lançado: ${formatBRL(total)}.`);
+      const saved = await api<Appointment>(appointment ? `/appointments/${appointment.id}` : "/appointments", { method: editing ? "PUT" : "POST", body });
+      const movedTo = saved.data.date !== date ? saved.data.date : null;
+      if (movedTo) toast.success(`${editing ? "Atendimento movido" : "Lançado"} para o dia ${dayMonth(movedTo)}.`);
+      else toast.success(editing ? "Atendimento atualizado." : courtesy ? "Cortesia lançada." : `Lançado: ${formatBRL(total)}.`);
       onSaved();
     } catch (caught) {
       // api() throws ApiError (fields always set) or, rarely, another Error (no fields).
-      const error = caught as Error & Partial<Pick<ApiError, "fields">>;
+      const error = caught as Error & Partial<Pick<ApiError, "fields" | "code">>;
+      if (error.code === "DUPLICATE") {
+        setDuplicate(error.message);
+        return;
+      }
       setErrors(error.fields ?? {});
       if (!error.fields || Object.keys(error.fields).length === 0) toast.error(error.message);
       else if (error.fields.items) toast.error(error.fields.items);
+      else if (error.fields.split) toast.error(error.fields.split);
     } finally {
       setSaving(false);
     }
@@ -134,22 +156,81 @@ export function AppointmentSheet({
           <fieldset>
             <legend className="sr-only">Pagamento</legend>
             {errors.paymentMethod && <p className="mb-1.5 text-[13px] text-negative">{errors.paymentMethod}</p>}
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className={cn("grid grid-cols-4 gap-1.5", courtesy && "opacity-45")}>
               {PAYMENT_METHODS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setPayment(key)}
-                  aria-pressed={payment === key}
+                  onClick={() => {
+                    setCourtesy(false);
+                    setPayment(key);
+                    if (split?.method === key) setSplit({ ...split, method: null });
+                  }}
+                  aria-pressed={!courtesy && payment === key}
                   className={cn(
                     "flex min-h-12 items-center justify-center gap-1.5 rounded-sm border text-[13.5px] font-[600] transition-[background-color,border-color,transform] duration-150 active:scale-[0.97]",
-                    payment === key ? "border-ink bg-ink text-bg" : "border-field bg-paper hover:bg-sunk",
+                    !courtesy && payment === key ? "border-ink bg-ink text-bg" : "border-field bg-paper hover:bg-sunk",
                   )}
                 >
                   <Icon className="hidden size-4 sm:block" aria-hidden />
                   {label}
                 </button>
               ))}
+            </div>
+            {/* Second part of a split payment: the rest stays in the method above. */}
+            {split && !courtesy && (
+              <div className="mt-2 flex flex-col gap-1.5 rounded-sm border border-rule p-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-[600]">Outra parte</span>
+                  <div className="ml-auto flex gap-1" role="group" aria-label="Forma da outra parte">
+                    {PAYMENT_METHODS.filter((m) => m.key !== payment).map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setSplit({ ...split, method: m.key })}
+                        aria-pressed={split.method === m.key}
+                        className={cn(
+                          "min-h-10 rounded-sm border px-2.5 text-[12.5px] font-[600]",
+                          split.method === m.key ? "border-ink bg-ink text-bg" : "border-field bg-paper hover:bg-sunk",
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MoneyInput aria-label="Valor da outra parte" value={split.amountCents} onChange={(cents) => setSplit({ ...split, amountCents: cents })} className="w-32 shrink-0" />
+                  <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted">
+                    {!payment
+                      ? "Escolha a forma principal acima."
+                      : split.amountCents >= total && total > 0
+                        ? "Tem que ser menor que o total."
+                        : `${paymentLabel(payment)} ${formatBRL(Math.max(total - split.amountCents, 0), { reveal: true })}${split.method ? ` + ${paymentLabel(split.method)} ${formatBRL(split.amountCents, { reveal: true })}` : ""}`}
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="mt-1.5 flex gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCourtesy(false);
+                  setSplit(split ? null : { method: null, amountCents: 0 });
+                }}
+                aria-pressed={Boolean(split) && !courtesy}
+                className={cn("flex min-h-10 items-center gap-1.5 rounded-sm px-2 text-[13px] font-[560]", split && !courtesy ? "text-ink" : "text-muted hover:text-ink")}
+              >
+                <Split className="size-4" aria-hidden /> {split && !courtesy ? "Não dividir" : "Dividir pagamento"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCourtesy(!courtesy)}
+                aria-pressed={courtesy}
+                className={cn("flex min-h-10 items-center gap-1.5 rounded-sm px-2 text-[13px] font-[560]", courtesy ? "text-ink" : "text-muted hover:text-ink")}
+              >
+                <Gift className="size-4" aria-hidden /> {courtesy ? "Cortesia (tocar para tirar)" : "Cortesia"}
+              </button>
             </div>
           </fieldset>
           <div className="flex items-center gap-3">
@@ -160,7 +241,7 @@ export function AppointmentSheet({
             )}
             <div className="mr-auto min-w-0">
               <span className="block text-[12px] text-muted">Total</span>
-              <span className="display num block text-[28px] leading-none">{formatBRL(total, { reveal: true })}</span>
+              <span className="display num block text-[28px] leading-none">{courtesy ? "Cortesia" : formatBRL(total, { reveal: true })}</span>
             </div>
             <Button type="submit" form="appointment-form" size="lg" loading={saving} disabled={!ready} className="min-w-36 justify-center">
               Salvar
@@ -170,6 +251,12 @@ export function AppointmentSheet({
       }
     >
       <form id="appointment-form" onSubmit={save} noValidate className="flex flex-col gap-5">
+        {appointment && (
+          <p className="-mb-2 text-[12.5px] text-muted">
+            Lançado em {stamp(appointment.createdAt)}
+            {appointment.edited && ` · editado em ${stamp(appointment.updatedAt)}`}. Errou? Mude aqui; o Histórico guarda como era.
+          </p>
+        )}
         {/* 1. What was done */}
         <section aria-labelledby="services-label" className="flex flex-col gap-2">
           <h3 id="services-label" className="text-[13px] font-[600]">
@@ -225,7 +312,8 @@ export function AppointmentSheet({
                 <span className="min-w-0 flex-1 truncate text-[14px] font-[560]">{line.name}</span>
                 <MoneyInput
                   aria-label={`Preço de ${line.name}`}
-                  value={line.priceCents}
+                  disabled={courtesy}
+                  value={courtesy ? 0 : line.priceCents}
                   onChange={(cents) => setLines((current) => current.map((l) => (l.key === line.key ? { ...l, priceCents: cents } : l)))}
                   className="w-32 shrink-0"
                 />
@@ -279,6 +367,18 @@ export function AppointmentSheet({
           </div>
         )}
       </form>
+      <ConfirmDialog
+        open={Boolean(duplicate)}
+        onClose={() => setDuplicate(null)}
+        onConfirm={() => {
+          setDuplicate(null);
+          void save(undefined, true);
+        }}
+        confirmVariant="primary"
+        confirmLabel="Lançar mesmo assim"
+        title="Parece repetido"
+        description={`${duplicate ?? ""} Se foi outro cliente, lance de novo. Se não, cancele: o primeiro já está no seu caixa.`}
+      />
       {editing && (
         <ConfirmDialog
           open={confirmDelete}

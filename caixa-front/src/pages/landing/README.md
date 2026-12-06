@@ -35,7 +35,7 @@ mais a tesoura entre as seções. Como a ideia nasceu e como cada uma foi feita:
 | Cursor | Tesoura: a ponta é o cursor, abre sobre botões, fecha no clique | Uma tesourinha fecha onde o dedo toca (só num toque de verdade, não ao rolar) |
 | Botões (B1) | Faixa do poste ao passar o mouse | Faixa do poste ao apertar |
 | Poste 3D | Inclina para o mouse; a rolagem acelera as listras | Arrastar o dedo gira (uma mãozinha "gire" avisa até o primeiro toque); a rolagem acelera as listras |
-| Poste ao rolar | Desce na tela (até 60% da altura) num arco, inclinado, encolhe e para colado no fim do título do Telegram (`#pole-dock` dá a altura; o fim do texto, medido na hora, dá o lado); `usePoleDock` em LandingPage | igual |
+| Poste ao rolar | Voa num arco, inclinado, encolhe e para colado no fim do título do Telegram (`#pole-dock` dá a altura; o fim do texto, medido na hora, dá o lado); `usePoleDock` em LandingPage. O voo tem tempo próprio (1,2 s, como o notebook do bycauazin.com.br): a rolagem só dispara (o título passa de 80% da tela; volta quando desce de 90%) e ele vai sozinho, suave, seja qual for a velocidade da rolagem. Parado, rola junto com a página | igual |
 | Margem esquerda | Pontilhado com uma máquina de cortar cabelo descendo conforme a rolagem (`SideClipper`), vibrando enquanto a página anda | Não aparece |
 | Barra de seções | À direita, onde cabe | Não aparece (a página usa a largura toda) |
 | Títulos (R3) | Todos, inclusive os que já estão na tela ao abrir | iguais |

@@ -85,6 +85,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `npm run db:status:prod` | só leitura: mostra migração com falha (e o erro) e o que existe no banco de produção |
 | `npm run user:create` | cria um usuário já confirmado e sem barbearia, admin por padrão (senha digitada, nunca no repositório) |
 | `npm run shop:crias -- a@x.com b@y.com` | cadastra a Barbearia dos Crias, os sócios que faltarem (senha digitada) e a tabela de preços de 01/12/2026; rodar de novo não duplica. `shop:crias:prod` faz o mesmo no Neon (`.env.production` com `DATABASE_URL` direto e o mesmo `AUTH_SECRET` da Vercel) |
+| `npm run shop:services -- email@x.com servicos.csv` | lança os serviços e preços **daquela** barbearia (a do dono do e-mail), lidos de um arquivo `Nome;Preço[;ícone]` ([load-services.ts](scripts/load-services.ts), leitura em [price-list.ts](scripts/price-list.ts)); mostra o que muda e pergunta antes (`--sim` pula a pergunta); mesmo nome muda o preço, nada é apagado. `shop:services:prod` faz o mesmo no Neon |
 | `npm run mail:test -- email@exemplo.com` | manda um e-mail de teste com a configuração do `.env` |
 | `npm run user:disable-2fa -- email@exemplo.com` | emergência: desliga a verificação em duas etapas de uma conta (celular e códigos perdidos) |
 | `npm run telegram:poll` | roda o bot no computador, sem endereço público (tira o webhook) |

@@ -59,13 +59,20 @@ export class FixedBillCreate extends BaseForm {
 
 export class FixedBillUpdate extends BaseForm {
   static override get schemas() {
-    return { params: idParams, body: z.strictObject({ ...billFields, active: z.boolean() }).partial() };
+    return { params: idParams, body: z.strictObject({ ...billFields, active: z.boolean(), endMonth: yearMonth.nullable() }).partial() };
   }
 }
 
 export class FixedBillPay extends BaseForm {
   static override get schemas() {
     return { params: idParams, body: z.strictObject({ month: yearMonth.optional(), amountCents: positiveCentsSchema.optional(), date: civilDateSchema.optional() }) };
+  }
+}
+
+/** "Não houve este mês" (and undoing it): the month of the bill. */
+export class FixedBillSkip extends BaseForm {
+  static override get schemas() {
+    return { params: idParams, body: z.strictObject({ month: yearMonth }) };
   }
 }
 
@@ -87,4 +94,5 @@ export type ExpenseRequest = FormInput<typeof ExpenseCreate>;
 export type FixedBillRequest = FormInput<typeof FixedBillCreate>;
 export type FixedBillUpdateRequest = FormInput<typeof FixedBillUpdate>;
 export type FixedBillPayRequest = FormInput<typeof FixedBillPay>;
+export type FixedBillSkipRequest = FormInput<typeof FixedBillSkip>;
 export type SettlementRequest = FormInput<typeof SettlementCreate>;

@@ -21,6 +21,7 @@ import {
   type ReportAppointment,
 } from "../utils/reportUtils.ts";
 import ClientService from "./ClientService.ts";
+import ServiceService from "./ServiceService.ts";
 
 export type ReportQuery = { preset?: "today" | "7d" | "month" | undefined; from?: string | undefined; to?: string | undefined };
 
@@ -54,18 +55,21 @@ class ReportService {
     const period = this.period(scope, query);
     const before = previousPeriod(period);
     const today = localDateTime(scope.timezone).date;
-    const [now, prev, myShareCents, prevShareCents, clients] = await Promise.all([
+    const [now, prev, myShareCents, prevShareCents, clients, services] = await Promise.all([
       this.appointments(scope, period),
       this.appointments(scope, before),
       ExpenseShareDao.mySharesBetween(scope, period.from, period.to),
       ExpenseShareDao.mySharesBetween(scope, before.from, before.to),
       ClientService.list(scope),
+      ServiceService.list(scope),
     ]);
     const totals = totalsOf(now);
     const prevTotals = totalsOf(prev);
     const profitCents = totals.revenueCents - myShareCents;
     const prevProfitCents = prevTotals.revenueCents - prevShareCents;
     const names = new Map(clients.map((c) => [c.id, c.name]));
+    const icons = new Map(services.map((s) => [s.name, s.icon])); // names are unique in a shop; a renamed one falls back to scissors
+
     return {
       period: { from: period.from, to: period.to, preset: period.preset, days: periodDays(period) },
       previous: { from: before.from, to: before.to, ...prevTotals, profitCents: prevProfitCents },
@@ -77,7 +81,7 @@ class ReportService {
         averageTicket: totals.averageTicketCents !== null && prevTotals.averageTicketCents !== null ? changePercent(totals.averageTicketCents, prevTotals.averageTicketCents) : null,
         profit: prevProfitCents > 0 ? changePercent(profitCents, prevProfitCents) : null,
       },
-      byService: byService(now),
+      byService: byService(now).map((row) => ({ ...row, icon: icons.get(row.name) ?? null })),
       byPayment: byPayment(now, PAYMENT_METHODS),
       byDay: byDay(now, period),
       weekdayHour: weekdayHourGrid(now),

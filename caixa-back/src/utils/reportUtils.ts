@@ -3,12 +3,16 @@
  * the service hands in the barber's own appointments and the dates. Money in
  * integer cents. Nothing here ever sees another partner's rows.
  */
+import { paymentParts } from "./appointmentUtils.ts";
 import { addDays } from "./dateUtils.ts";
 
+/** `paymentMethod` null = cortesia (total 0); `splitMethod`/`splitCents` = the second part of a split payment. */
 export type ReportAppointment = {
   date: string;
   time: string;
-  paymentMethod: string;
+  paymentMethod: string | null;
+  splitMethod?: string | null;
+  splitCents?: number | null;
   totalCents: number;
   clientId: string | null;
   items: readonly { serviceId: string | null; name: string; priceCents: number }[];
@@ -45,11 +49,13 @@ export function changePercent(now: number, before: number): number | null {
   return Math.round(((now - before) / before) * 1000) / 10;
 }
 
-export type Totals = { revenueCents: number; count: number; averageTicketCents: number | null };
+export type Totals = { revenueCents: number; count: number; courtesyCount: number; averageTicketCents: number | null };
 
+/** Cortesias count as appointments but not in the average ticket (it is the average of what was paid). */
 export function totalsOf(appointments: readonly ReportAppointment[]): Totals {
   const revenueCents = appointments.reduce((sum, a) => sum + a.totalCents, 0);
-  return { revenueCents, count: appointments.length, averageTicketCents: averageCents(revenueCents, appointments.length) };
+  const courtesyCount = appointments.filter((a) => !a.paymentMethod).length;
+  return { revenueCents, count: appointments.length, courtesyCount, averageTicketCents: averageCents(revenueCents, appointments.length - courtesyCount) };
 }
 
 /** Revenue and times done per service (by the name charged), most revenue first. */
@@ -67,12 +73,21 @@ export function byService(appointments: readonly ReportAppointment[]): { name: s
   return [...rows.values()].sort((x, y) => y.revenueCents - x.revenueCents || y.count - x.count || x.name.localeCompare(y.name, "pt-BR"));
 }
 
-/** Revenue and count per payment method, every method listed (in `methods` order). */
+/**
+ * Revenue and count per payment method, every method listed (in `methods`
+ * order). A split payment counts each part in its method.
+ */
 export function byPayment<M extends string>(appointments: readonly ReportAppointment[], methods: readonly M[]): { method: M; count: number; revenueCents: number }[] {
-  return methods.map((method) => {
-    const of = appointments.filter((a) => a.paymentMethod === method);
-    return { method, count: of.length, revenueCents: of.reduce((sum, a) => sum + a.totalCents, 0) };
-  });
+  const rows = new Map(methods.map((method) => [method as string, { method, count: 0, revenueCents: 0 }]));
+  for (const a of appointments) {
+    for (const part of paymentParts(a)) {
+      const row = rows.get(part.method);
+      if (!row) continue;
+      row.count += 1;
+      row.revenueCents += part.cents;
+    }
+  }
+  return [...rows.values()];
 }
 
 /**

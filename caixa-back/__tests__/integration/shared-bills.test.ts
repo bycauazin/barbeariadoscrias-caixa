@@ -133,9 +133,60 @@ describe("contas fixas", () => {
     expect((await send(b, "patch", `/shared/fixed-bills/${bill.id}`, { amountCents: 1 })).status).toBe(403);
     await send(b, "post", `/shared/fixed-bills/${bill.id}/pay`, {});
     expect((await send(a, "delete", `/shared/fixed-bills/${bill.id}`)).status).toBe(204);
-    expect((await prisma.fixedBill.findUnique({ where: { id: bill.id } }))?.active).toBe(false);
-    // Still listed in the month it was paid.
+    // Closed after the last month paid (this one), kept for it.
+    expect((await prisma.fixedBill.findUnique({ where: { id: bill.id } }))?.endMonth).toBe(month());
     expect((await a.agent.get("/api/v1/shared")).body.data.bills).toHaveLength(1);
+  });
+
+  it("'não houve este mês': stops being a pagar, cannot be paid until unmarked, shows in the mural", async () => {
+    const { a, b, send } = await setup();
+    const bill = (await send(a, "post", "/shared/fixed-bills", { name: "Luz", category: "ELECTRICITY", amountCents: 20000, dueDay: 10 })).body.data;
+    expect((await send(b, "post", `/shared/fixed-bills/${bill.id}/skip`, { month: month() })).status).toBe(200);
+    let overview = (await a.agent.get("/api/v1/shared")).body.data;
+    expect(overview.bills[0]).toMatchObject({ status: "SKIPPED", skip: { isMe: false, canUndo: false } });
+    expect((await send(b, "post", `/shared/fixed-bills/${bill.id}/skip`, { month: month() })).status).toBe(409);
+    const pay = await send(a, "post", `/shared/fixed-bills/${bill.id}/pay`, {});
+    expect(pay.status).toBe(409);
+    expect(pay.body.message).toContain("não houve “Luz”");
+    expect((await b.agent.get("/api/v1/history?scope=bills")).body.data[0].summary).toBe(`Marcou que não houve “Luz” em ${month().slice(5, 7)}/${month().slice(0, 4)}`);
+    // Only who marked it unmarks it; then it can be paid.
+    expect((await send(a, "post", `/shared/fixed-bills/${bill.id}/unskip`, { month: month() })).status).toBe(403);
+    expect((await send(b, "post", `/shared/fixed-bills/${bill.id}/unskip`, { month: month() })).status).toBe(204);
+    overview = (await a.agent.get("/api/v1/shared")).body.data;
+    expect(overview.bills[0].status).toBe("PENDING");
+    expect((await send(a, "post", `/shared/fixed-bills/${bill.id}/pay`, {})).status).toBe(201);
+    // A paid month cannot be marked.
+    expect((await send(b, "post", `/shared/fixed-bills/${bill.id}/skip`, { month: month() })).status).toBe(409);
+  });
+
+  it("'não houve' is undone in the Histórico too, and a future month cannot be marked", async () => {
+    const { a, send } = await setup();
+    const bill = (await send(a, "post", "/shared/fixed-bills", { name: "Água", category: "WATER", amountCents: 9000, dueDay: 10 })).body.data;
+    const next = addDays(`${month()}-28`, 7).slice(0, 7);
+    expect((await send(a, "post", `/shared/fixed-bills/${bill.id}/skip`, { month: next })).body.fields.month).toBe("Só dá para marcar meses que já chegaram.");
+    const res = await send(a, "post", `/shared/fixed-bills/${bill.id}/skip`, { month: month() });
+    expect((await send(a, "post", `/history/${res.headers["x-history-action"]}/undo`)).status).toBe(200);
+    expect(await prisma.fixedBillSkip.count()).toBe(0);
+  });
+
+  it("closing from a month keeps the unpaid months before it, hides the ones after, and can be reopened", async () => {
+    const { a, b, send } = await setup();
+    const past = addDays(`${month()}-01`, -40).slice(0, 7); // two months ago
+    const last = addDays(`${month()}-01`, -1).slice(0, 7); // last month
+    const bill = (await send(a, "post", "/shared/fixed-bills", { name: "Aluguel", category: "RENT", amountCents: 150000, dueDay: 5, startMonth: past })).body.data;
+    expect((await send(b, "patch", `/shared/fixed-bills/${bill.id}`, { endMonth: last })).status).toBe(403);
+    expect((await send(a, "patch", `/shared/fixed-bills/${bill.id}`, { endMonth: addDays(`${past}-01`, -1).slice(0, 7) })).body.fields.endMonth).toContain("começa em");
+    expect((await send(a, "patch", `/shared/fixed-bills/${bill.id}`, { endMonth: last })).body.data.endMonth).toBe(last);
+    const at = async (m: string) => (await a.agent.get(`/api/v1/shared?month=${m}`)).body.data.bills;
+    expect((await at(past))[0]).toMatchObject({ status: "PENDING" }); // still owed
+    expect(await at(month())).toEqual([]); // closed
+    expect((await send(a, "post", `/shared/fixed-bills/${bill.id}/pay`, { month: month() })).status).toBe(409);
+    expect((await send(a, "post", `/shared/fixed-bills/${bill.id}/pay`, { month: past, date: today() })).status).toBe(201);
+    // Cannot end before a month already paid.
+    expect((await send(a, "patch", `/shared/fixed-bills/${bill.id}`, { endMonth: addDays(`${past}-01`, -1).slice(0, 7) })).status).toBe(422);
+    expect((await a.agent.get("/api/v1/history?scope=bills")).body.data[1].summary).toBe(`Encerrou a conta fixa “Aluguel” depois de ${last.slice(5, 7)}/${last.slice(0, 4)}`);
+    expect((await send(a, "patch", `/shared/fixed-bills/${bill.id}`, { endMonth: null })).body.data.endMonth).toBeNull();
+    expect(await at(month())).toHaveLength(1);
   });
 });
 

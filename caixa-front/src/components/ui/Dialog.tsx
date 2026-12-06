@@ -132,6 +132,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Excluir",
+  confirmVariant = "danger",
   loading,
 }: {
   open: boolean;
@@ -140,6 +141,8 @@ export function ConfirmDialog({
   title: ReactNode;
   description: ReactNode;
   confirmLabel?: string;
+  /** "primary" when confirming is not destructive ("Lançar mesmo assim"). */
+  confirmVariant?: "danger" | "primary";
   loading?: boolean;
 }) {
   return (
@@ -153,7 +156,7 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onClose} disabled={loading}>
             Cancelar
           </Button>
-          <Button variant="danger" onClick={onConfirm} loading={loading}>
+          <Button variant={confirmVariant} onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>
         </>

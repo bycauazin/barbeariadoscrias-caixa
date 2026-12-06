@@ -108,6 +108,57 @@ describe("atendimentos (individual)", () => {
     expect(top[0]).toEqual({ serviceId: corte.id, count: 2 });
   });
 
+  it("split payment: each part closes in its method; the second part must be smaller and in another method", async () => {
+    const { a, send, service } = await setup();
+    const corte = await service("Corte", 3500);
+    const bad = await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", split: { method: "PIX", amountCents: 1000 } });
+    expect(bad.body.fields.split).toBe("Escolha outra forma para a segunda parte.");
+    const big = await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", split: { method: "CASH", amountCents: 3500 } });
+    expect(big.body.fields.split).toBe("A segunda parte precisa ser menor que o total.");
+    const ok = await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", split: { method: "CASH", amountCents: 1500 } });
+    expect(ok.status).toBe(201);
+    expect(ok.body.data).toMatchObject({ totalCents: 3500, split: { method: "CASH", amountCents: 1500 }, payments: [{ method: "PIX", amountCents: 2000 }, { method: "CASH", amountCents: 1500 }] });
+    const closing = (await a.agent.get("/api/v1/appointments")).body.data.closing;
+    expect(closing.byPayment.find((p: { method: string }) => p.method === "PIX")).toMatchObject({ totalCents: 2000, count: 1 });
+    expect(closing.byPayment.find((p: { method: string }) => p.method === "CASH")).toMatchObject({ totalCents: 1500, count: 1 });
+    expect((await a.agent.get("/api/v1/history?scope=me")).body.data[0].summary).toBe("Lançou atendimento: Corte · R$ 35,00 · Pix R$ 20,00 + Dinheiro R$ 15,00");
+    // Editing without the split takes it out.
+    const edited = await send(a, "put", `/appointments/${ok.body.data.id}`, { items: [{ serviceId: corte.id }], paymentMethod: "CASH" });
+    expect(edited.body.data).toMatchObject({ split: null, payments: [{ method: "CASH", amountCents: 3500 }], edited: false });
+  });
+
+  it("cortesia: counts as an appointment with no money and no payment method", async () => {
+    const { a, send, service } = await setup();
+    const corte = await service("Corte", 3500);
+    expect((await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], courtesy: true, paymentMethod: "PIX" })).status).toBe(422);
+    expect((await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }] })).body.fields.paymentMethod).toBe("Escolha a forma de pagamento.");
+    const free = await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], courtesy: true, clientName: "Primo" });
+    expect(free.status).toBe(201);
+    expect(free.body.data).toMatchObject({ totalCents: 0, paymentMethod: null, courtesy: true, payments: [] });
+    expect(free.body.data.items[0].priceCents).toBe(0);
+    await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", time: "09:00" });
+    const closing = (await a.agent.get("/api/v1/appointments")).body.data.closing;
+    expect(closing).toMatchObject({ totalCents: 3500, count: 2, courtesyCount: 1 });
+    const report = (await a.agent.get("/api/v1/reports?preset=today")).body.data;
+    expect(report.totals).toMatchObject({ revenueCents: 3500, count: 2, courtesyCount: 1, averageTicketCents: 3500 });
+    expect((await a.agent.get("/api/v1/history?scope=me")).body.data[1].summary).toBe("Lançou atendimento: Corte · cortesia");
+  });
+
+  it("warns about the same appointment launched a moment ago; allowDuplicate saves it anyway", async () => {
+    const { a, send, service } = await setup();
+    const corte = await service("Corte", 3500);
+    const body = { items: [{ serviceId: corte.id }], paymentMethod: "PIX", time: "14:00", clientName: "Léo" };
+    expect((await send(a, "post", "/appointments", body)).status).toBe(201);
+    const again = await send(a, "post", "/appointments", body);
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("DUPLICATE");
+    expect(again.body.message).toBe("Você já lançou esse mesmo atendimento às 14:00.");
+    // Another client, another time or another payment is not a repeat.
+    expect((await send(a, "post", "/appointments", { ...body, clientName: "Rafa" })).status).toBe(201);
+    expect((await send(a, "post", "/appointments", { ...body, allowDuplicate: true })).status).toBe(201);
+    expect(await prisma.appointment.count()).toBe(3);
+  });
+
   it("lists another day and refuses a future date", async () => {
     const { a, send, service } = await setup();
     const corte = await service("Corte", 3000);
@@ -188,5 +239,37 @@ describe("atendimentos (individual)", () => {
     });
     expect((await prisma.appointment.findMany()).map((x) => x.userId)).toEqual([b.user.id]);
     expect((await prisma.client.findMany()).map((x) => x.name)).toEqual(["Do B"]);
+  });
+});
+
+describe("clientes: renomear e juntar", () => {
+  it("renames a client; a name already used offers to join them", async () => {
+    const { a, send, service } = await setup();
+    const corte = await service("Corte", 3000);
+    const joao = (await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", clientName: "Joao", time: "09:00" })).body.data.client;
+    const other = (await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", clientName: "João Pedro", time: "10:00" })).body.data.client;
+    const taken = await send(a, "patch", `/clients/${joao.id}`, { name: "joão pedro" });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({ code: "NAME_TAKEN", fields: { existingId: other.id } });
+    expect((await send(a, "patch", `/clients/${joao.id}`, { name: "João" })).body.data).toEqual({ id: joao.id, name: "João" });
+    expect((await a.agent.get("/api/v1/history?scope=me")).body.data[0].summary).toBe("Renomeou o cliente “Joao” para “João”");
+  });
+
+  it("joins two clients: the visits move, one goes away, and Desfazer separates them again", async () => {
+    const { a, send, service } = await setup();
+    const corte = await service("Corte", 3000);
+    const first = (await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "PIX", clientName: "Joao", time: "09:00" })).body.data.client;
+    const second = (await send(a, "post", "/appointments", { items: [{ serviceId: corte.id }], paymentMethod: "CASH", clientName: "João", time: "10:00" })).body.data.client;
+    expect(first.id).not.toBe(second.id);
+    const res = await send(a, "post", `/clients/${first.id}/merge`, { intoId: second.id });
+    expect(res.body.data).toEqual({ id: second.id, name: "João", moved: 1 });
+    const clients = (await a.agent.get("/api/v1/clients")).body.data;
+    expect(clients).toHaveLength(1);
+    expect(clients[0]).toMatchObject({ name: "João", visits: 2, totalCents: 6000 });
+    const action = (await a.agent.get("/api/v1/history?scope=me")).body.data[0];
+    expect(action.summary).toBe("Juntou o cliente “Joao” a outro (1 atendimento)");
+    expect((await send(a, "post", `/history/${action.id}/undo`)).status).toBe(200);
+    expect((await a.agent.get("/api/v1/clients")).body.data).toHaveLength(2);
+    expect((await send(a, "post", `/clients/${second.id}/merge`, { intoId: second.id })).status).toBe(422);
   });
 });

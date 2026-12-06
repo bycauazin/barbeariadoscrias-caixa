@@ -1,20 +1,20 @@
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
+import { civil, dm, WEEKDAYS } from "./days";
 
 /**
  * Report charts in plain SVG/CSS (no chart library). Magnitude only, so one
- * hue: the ink (grafite/osso), lighter → darker. Thin bars with rounded data
- * ends on a baseline, 2px gaps, recessive axes, values in text colors.
+ * hue: the ink (grafite/osso), lighter → darker; the pole red marks only the
+ * one thing to look at (the best day, the leader of a list). Thin bars with
+ * rounded data ends on a baseline, 2px gaps, recessive axes, values in text colors.
  * Every chart has a readout (hover or tap) and the numbers are also in a
  * table or list next to it, so nothing depends on seeing the color.
  */
 
-const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const civil = (date: string) => new Date(`${date}T12:00:00Z`);
-const dm = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
-/** Revenue per day: vertical bars, the best day labelled, a readout on hover/tap. */
+/** Revenue per day: vertical bars, the best day in red, a dashed line at the average, a readout on hover/tap. */
 export function DailyBars({ days }: { days: readonly { date: string; revenueCents: number; count: number }[] }) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(1, ...days.map((d) => d.revenueCents));
@@ -26,6 +26,9 @@ export function DailyBars({ days }: { days: readonly { date: string; revenueCent
   const shown = active ?? best;
   const current = days[shown];
   const every = Math.ceil(days.length / 8);
+  const worked = days.filter((d) => d.revenueCents > 0);
+  const average = worked.length ? worked.reduce((sum, d) => sum + d.revenueCents, 0) / worked.length : 0;
+  const avgY = H - (average / max) * (H - 8);
 
   return (
     <figure className="flex flex-col gap-2">
@@ -53,7 +56,7 @@ export function DailyBars({ days }: { days: readonly { date: string; revenueCent
               {h > 0 && (
                 <path
                   d={`M${x},${H} V${H - h + r} Q${x},${H - h} ${x + r},${H - h} H${x + bar - r} Q${x + bar},${H - h} ${x + bar},${H - h + r} V${H} Z`}
-                  className={cn("fill-ink transition-opacity", shown === i ? "opacity-100" : "opacity-55")}
+                  className={cn("transition-opacity", i === best ? "fill-accent" : "fill-ink", shown === i ? "opacity-100" : i === best ? "opacity-85" : "opacity-45")}
                 />
               )}
               {(i % every === 0 || i === days.length - 1) && (
@@ -64,7 +67,23 @@ export function DailyBars({ days }: { days: readonly { date: string; revenueCent
             </g>
           );
         })}
+        {average > 0 && worked.length > 1 && (
+          <g className="pointer-events-none">
+            <line x1={0} x2={W} y1={avgY} y2={avgY} className="stroke-ink" strokeWidth={1} strokeDasharray="5 4" opacity={0.5} />
+            <text x={W - 2} y={avgY - 5} textAnchor="end" className="fill-muted text-[11px] font-[600]">
+              média {formatBRL(Math.round(average))}
+            </text>
+          </g>
+        )}
       </svg>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-faint" aria-hidden>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[2px] bg-accent" /> melhor dia
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-4 border-t border-dashed border-ink/60" /> média dos dias trabalhados
+        </span>
+      </div>
       <details className="text-[13px]">
         <summary className="min-h-10 cursor-pointer py-2 text-muted hover:text-ink">Ver em tabela</summary>
         <table className="w-full text-left">
@@ -92,29 +111,49 @@ export function DailyBars({ days }: { days: readonly { date: string; revenueCent
   );
 }
 
-/** A ranked list with a thin bar per row (por serviço, por forma de pagamento): labels and values are always written. */
-export function BarList({ rows, empty }: { rows: readonly { key: string; label: string; valueCents: number; detail: string }[]; empty: string }) {
+/**
+ * A ranked list with a thin bar per row (por serviço, por forma de pagamento): an icon, the label and the
+ * value always written, the share in %. The leader's bar is red; the others ink.
+ */
+export function BarList({
+  rows,
+  empty,
+}: {
+  rows: readonly { key: string; label: string; valueCents: number; detail: string; icon?: LucideIcon }[];
+  empty: string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.valueCents));
   const total = rows.reduce((s, r) => s + r.valueCents, 0);
   if (rows.length === 0 || total === 0) return <p className="py-2 text-[14px] text-muted">{empty}</p>;
   return (
-    <ul className="flex flex-col gap-3">
-      {rows.map((r) => (
-        <li key={r.key} className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between gap-3 text-[14px]">
-            <span className="min-w-0 truncate font-[560]">{r.label}</span>
-            <span className="num shrink-0">
-              <span className="font-[620]">{formatBRL(r.valueCents)}</span>
-              <span className="ml-1.5 text-[12.5px] text-muted">
-                {r.detail} · {Math.round((r.valueCents / total) * 100)}%
+    <ul className="flex flex-col gap-3.5">
+      {rows.map((r, i) => {
+        const Icon = r.icon;
+        const share = Math.round((r.valueCents / total) * 100);
+        return (
+          <li key={r.key} className="flex items-center gap-3">
+            {Icon && (
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-md", i === 0 ? "bg-accent-soft text-accent-text" : "bg-sunk text-muted")} aria-hidden>
+                <Icon className="size-[18px]" />
               </span>
-            </span>
-          </div>
-          <div className="h-2 rounded-full bg-sunk">
-            <div className="h-2 rounded-full bg-ink/70" style={{ width: `${Math.max(1, (r.valueCents / max) * 100)}%` }} />
-          </div>
-        </li>
-      ))}
+            )}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                <span className="min-w-0 truncate font-[560]">
+                  {r.label} <span className="text-[12.5px] font-[450] text-muted">{r.detail}</span>
+                </span>
+                <span className="num shrink-0 font-[620]">{formatBRL(r.valueCents)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-1.5 flex-1 rounded-full bg-sunk">
+                  <div className={cn("h-1.5 rounded-full", i === 0 ? "bg-accent" : "bg-ink/55")} style={{ width: `${Math.max(1, (r.valueCents / max) * 100)}%` }} />
+                </div>
+                <span className="num w-9 text-right text-[12px] text-muted">{share}%</span>
+              </div>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

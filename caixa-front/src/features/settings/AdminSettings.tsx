@@ -1,15 +1,16 @@
-import { Check, Scissors, ShieldCheck, Store, Trash2, UserRoundCheck, Users } from "lucide-react";
+import { Check, Copy, Link2, Scissors, ShieldCheck, Store, Trash2, UserRoundCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Field";
 import { Badge, PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { AdminShops, AdminUser, AdminUsers, PublicUser } from "@/types/api";
+import type { AdminShops, AdminSignupInvites, AdminUser, AdminUsers, PublicUser, SignupInviteMade } from "@/types/api";
 
 const DATE = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "short", year: "numeric" });
 
@@ -79,6 +80,110 @@ function UserRow({
         )}
       </span>
     </li>
+  );
+}
+
+/**
+ * "Links de cadastro": a single-use link (7 days) for one person to open a
+ * shop of their own, without approval, even with the public sign-up closed.
+ * The link shows only right after it is made (the database keeps its HMAC).
+ */
+function SignupLinks() {
+  const toast = useToast();
+  const { data, reload } = useApi<AdminSignupInvites>("/admin/signup-invites");
+  const [label, setLabel] = useState("");
+  const [made, setMade] = useState<SignupInviteMade | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function make() {
+    setBusy(true);
+    try {
+      const res = await api<SignupInviteMade>("/admin/signup-invites", { method: "POST", body: { label: label.trim() || null } });
+      setMade(res.data);
+      setLabel("");
+      reload();
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    if (!made) return; // the button shows only with a link
+    try {
+      await navigator.clipboard.writeText(made.url);
+      toast.success("Link copiado. Mande para a pessoa.");
+    } catch {
+      toast.error("Não deu para copiar. Selecione o link e copie à mão.");
+    }
+  }
+
+  async function cancel(id: string) {
+    try {
+      await api(`/admin/signup-invites/${id}`, { method: "DELETE" });
+      toast.success("Link cancelado. Ele deixou de funcionar.");
+      reload();
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  const links = data ?? [];
+  return (
+    <section className="sheet overflow-hidden">
+      <p className="flex items-center gap-2 border-b border-rule bg-sunk/50 px-4 py-2 text-[12.5px] font-[580] text-muted md:px-5">
+        <Link2 className="size-4" aria-hidden /> Links de cadastro
+      </p>
+      <div className="flex flex-col gap-3 px-4 py-4 md:px-5">
+        <p className="text-[13.5px] text-muted">
+          Para alguém abrir a própria barbearia sem passar pela liberação, mesmo com o cadastro fechado. Vale por 7 dias e funciona uma vez. A barbearia começa vazia, e os valores dela são só dela.
+        </p>
+        {made ? (
+          <>
+            <p className="text-[14px] text-ink-2">Mande este link. Por segurança, ele aparece só agora.</p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input readOnly value={made.url} onFocus={(e) => e.target.select()} aria-label="Link de cadastro" className="font-mono text-[13px]" />
+              <Button onClick={copy}>
+                <Copy className="size-4" aria-hidden /> Copiar
+              </Button>
+            </div>
+            <button type="button" onClick={() => setMade(null)} className="min-h-11 self-start text-[13.5px] font-[560] text-muted hover:text-ink">
+              Gerar outro link
+            </button>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Para quem é (só você vê)" aria-label="Para quem é o link" />
+            <Button onClick={make} loading={busy} className="shrink-0">
+              <Link2 className="size-4" aria-hidden /> Gerar link
+            </Button>
+          </div>
+        )}
+      </div>
+      {links.length > 0 && (
+        <ul className="divide-y divide-rule border-t border-rule">
+          {links.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 md:px-5">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-[14px] font-[560]">
+                  {l.label ?? "Sem nome"}
+                  {l.status === "USED" ? <Badge tone="positive">usado</Badge> : l.status === "EXPIRED" ? <Badge tone="neutral">vencido</Badge> : <Badge tone="warning">aberto</Badge>}
+                </p>
+                <p className="text-[12.5px] text-faint">
+                  {l.usedBy ? `${l.usedBy.name} · ${l.usedBy.email}` : l.status === "OPEN" ? `vale até ${DATE.format(new Date(l.expiresAt))}` : `venceu em ${DATE.format(new Date(l.expiresAt))}`}
+                </p>
+              </div>
+              {l.status === "OPEN" && (
+                <Button variant="ghost" size="sm" onClick={() => cancel(l.id)}>
+                  Cancelar
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -167,7 +272,7 @@ export function AdminSettings() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Admin da plataforma"
-        description="Quem abre uma barbearia nova pelo site só entra depois que você libera. O sócio que chega por convite não passa por aqui. Você vê nomes e cidades, nunca valores."
+        description="Quem abre uma barbearia nova pelo site só entra depois que você libera. Quem chega por um link de cadastro seu ou por convite de sócio não passa por aqui. Você vê nomes e cidades, nunca valores."
       />
 
       {error ? (
@@ -192,6 +297,7 @@ export function AdminSettings() {
             </p>
             <ul className="divide-y divide-rule">{active.map(row)}</ul>
           </section>
+          <SignupLinks />
           <ShopsList />
         </>
       )}
