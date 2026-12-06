@@ -752,31 +752,225 @@ html.sc-cursor .sc-pointer {
 
 /* ───────── the Telegram bot in a phone (chat.tsx) ───────── */
 .tg-phone {
-  width: min(100%, 340px);
+  position: relative;
+  width: min(100%, 330px);
   margin-inline: auto;
-  padding: 10px;
-  border-radius: 34px; /* a phone is round; the cards of the page stay square */
-  background: var(--night);
-  outline: 1px solid rgb(255 255 255 / 0.08); /* the edge, on the dark theme */
-  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.45);
+  padding: 9px;
+  border-radius: 46px; /* a phone is round; the cards of the page stay square */
+  background: linear-gradient(150deg, #3a3835, #121110 45%, #2a2826);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 0 0 3px #0b0a0a,
+    0 40px 80px -36px rgb(0 0 0 / 0.55),
+    0 12px 24px -16px rgb(0 0 0 / 0.35);
 }
+/* side buttons */
+.tg-phone::before,
+.tg-phone::after {
+  content: "";
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: #2a2826;
+}
+.tg-phone::before { left: -3px; top: 120px; height: 56px; box-shadow: 0 -40px 0 -14px #2a2826; }
+.tg-phone::after { right: -3px; top: 150px; height: 78px; }
 .tg-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
-  height: 520px;
+  height: 540px;
   overflow: hidden;
-  border-radius: 25px;
-  background: var(--sunk);
+  border-radius: 38px;
+  background-color: var(--sunk);
+  /* a quiet chat wallpaper: a sparse dot grid */
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+}
+.tg-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 4px 26px 0 30px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.tg-island {
+  width: 86px;
+  height: 24px;
+  border-radius: 999px;
+  background: #000;
+}
+.tg-signal {
+  width: 15px;
+  height: 9px;
+  background: linear-gradient(to right, currentColor 0 3px, transparent 3px 4px, currentColor 4px 7px, transparent 7px 8px, currentColor 8px 11px, transparent 11px 12px, currentColor 12px);
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+.tg-battery {
+  position: relative;
+  width: 21px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.9;
+}
+.tg-battery::after {
+  content: "";
+  position: absolute;
+  inset: 1px 4px 1px 1px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.tg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 10px;
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--rule);
+}
+.tg-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--night);
 }
 .tg-chat {
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
+  padding: 12px 10px 10px;
+}
+.tg-bubble {
+  position: relative;
+  max-width: 82%;
+  flex-shrink: 0;
+  padding: 7px 11px 7px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
+}
+.tg-me {
+  align-self: flex-end;
+  border-bottom-right-radius: 5px;
+  background: var(--ink);
+  color: var(--bg);
+}
+.tg-bot {
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.tg-time {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 6px -2px -3px 10px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  opacity: 0.6;
+}
+.tg-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: flex-start;
+  width: 74%;
+  flex-shrink: 0;
+  transform-origin: bottom left;
+}
+.tg-draft .tg-bubble {
+  align-self: stretch;
+  max-width: none;
+}
+.tg-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sunk);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tg-keys {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 4px;
+}
+.tg-key {
+  padding: 7px 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--ink);
+  backdrop-filter: blur(4px);
+}
+.tg-key-main {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tg-key-main.is-done {
+  background: var(--accent-hover);
+}
+.tg-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 6px;
+}
+.tg-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.tg-send {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  transition: background-color 0.2s, color 0.2s;
+}
+.tg-send.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tg-home {
+  align-self: center;
+  width: 110px;
+  height: 4px;
+  margin: 4px 0 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  opacity: 0.35;
 }
 .chat-in {
   animation: chat-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -824,7 +1018,7 @@ html.sc-cursor .sc-pointer {
 }
 @media (max-width: 639px) {
   .tg-screen {
-    height: 430px;
+    height: 470px;
   }
 }
 

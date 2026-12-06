@@ -77,17 +77,38 @@ function stepOf(beat: Beat | undefined): number | undefined {
 /** A typing rhythm that is not a metronome: 45 to 110 ms a letter, a bit longer after a space. */
 const letterDelay = (n: number, text: string) => 45 + ((n * 37) % 50) + (text[n - 1] === " " ? 70 : 0);
 
-function Bubble({ me, still, children }: { me?: boolean; still?: boolean; children: ReactNode }) {
+/** A clock for the screen: the history sits a little before 14:32, new messages land at 14:32 onward. */
+const clock = (id: number) => (id < 0 ? `14:${29 + id}` : `14:${32 + (Math.floor(id / 3) % 27)}`);
+
+function Bubble({ me, still, id, children }: { me?: boolean; still?: boolean; id: number; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "max-w-[86%] shrink-0 px-3 py-2 text-[13.5px] leading-snug",
-        !still && "chat-in",
-        me ? "self-end bg-ink text-bg" : "self-start border border-rule bg-paper text-ink",
-      )}
-    >
+    <div className={cn("tg-bubble", me ? "tg-me" : "tg-bot", !still && "chat-in")}>
       {children}
-      {me && <CheckCheck className="ml-1.5 inline size-3.5 align-[-2px] text-bg/60" aria-hidden />}
+      <span className="tg-time">
+        {clock(id)}
+        {me && <CheckCheck className="size-3.5" aria-hidden />}
+      </span>
+    </div>
+  );
+}
+
+function DraftCard({ draft, pressed, still, id }: { draft: Draft; pressed: boolean; still?: boolean; id: number }) {
+  return (
+    <div className={cn("tg-draft", !still && "chat-in")}>
+      <div className="tg-bubble tg-bot">
+        <span className="block text-[11.5px] font-[620] uppercase tracking-[0.06em] text-accent-text">Confere?</span>
+        <span className="mt-0.5 block text-[14px] font-[650]">{draft.service}</span>
+        <span className="mt-1 flex items-baseline justify-between gap-3">
+          <span className="num text-[17px] font-[700]">{draft.price}</span>
+          <span className="tg-chip">{draft.method}</span>
+        </span>
+        <span className="tg-time">{clock(id)}</span>
+      </div>
+      <div className="tg-keys">
+        <span className={cn("tg-key tg-key-main", pressed && "is-done", pressed && !still && "tg-press")}>{pressed ? "✓ Salvo" : "Salvar"}</span>
+        <span className="tg-key">Editar</span>
+        <span className="tg-key">Cancelar</span>
+      </div>
     </div>
   );
 }
@@ -155,58 +176,52 @@ export function TelegramPhone({ onStep, className }: { onStep?: (step: number | 
   return (
     <div ref={ref} className={cn("tg-phone", className)} aria-hidden="true">
       <div className="tg-screen">
-        <div className="flex items-center gap-3 border-b border-rule bg-paper px-3 py-2.5">
-          <ArrowLeft className="size-4 text-muted" />
-          <span className="grid size-9 shrink-0 place-items-center bg-ink">
-            <BrandMark className="h-6" />
+        <div className="tg-status">
+          <span className="num">9:41</span>
+          <span className="tg-island" />
+          <span className="flex items-center gap-1">
+            <i className="tg-signal" />
+            <i className="tg-battery" />
+          </span>
+        </div>
+        <div className="tg-head">
+          <ArrowLeft className="size-4 shrink-0 text-muted" />
+          <span className="tg-avatar">
+            <BrandMark className="h-5" />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-[14px] font-[650]">Caixa dos Crias</span>
-            <span className="text-[12px] text-muted">bot</span>
+            <span className="text-[11.5px] text-muted">bot</span>
           </span>
         </div>
 
         <div className="tg-chat">
-          {items.map((it) => {
-            if (it.kind === "me")
-              return (
-                <Bubble key={it.id} me still={it.still}>
-                  {it.text}
-                </Bubble>
-              );
-            if (it.kind === "bot")
-              return (
-                <Bubble key={it.id} still={it.still}>
-                  {it.text}
-                </Bubble>
-              );
-            return (
-              <Bubble key={it.id} still={it.still}>
-                {it.draft.service} · <span className="num font-[650]">{it.draft.price}</span> · {it.draft.method}
-                <span className="mt-2 grid grid-cols-3 gap-1 text-center text-[12px] font-[620]">
-                  <span className={cn("py-1.5 text-accent-ink", it.pressed ? "bg-accent-hover" : "bg-accent", it.pressed && !it.still && "tg-press")}>
-                    {it.pressed ? "Salvo" : "Salvar"}
-                  </span>
-                  <span className="border border-field py-1.5">Editar</span>
-                  <span className="border border-field py-1.5">Cancelar</span>
-                </span>
+          {items.map((it) =>
+            it.kind === "draft" ? (
+              <DraftCard key={it.id} id={it.id} draft={it.draft} pressed={it.pressed} still={it.still} />
+            ) : (
+              <Bubble key={it.id} id={it.id} me={it.kind === "me"} still={it.still}>
+                {it.text}
               </Bubble>
-            );
-          })}
+            ),
+          )}
         </div>
 
-        <div className="flex items-center gap-2 border-t border-rule bg-paper px-3 py-2.5 text-muted">
-          <Paperclip className="size-4 shrink-0" />
-          {typed ? (
-            <span className="flex-1 truncate text-[13px] text-ink">
-              {typed}
-              <span className="tg-caret" />
-            </span>
-          ) : (
-            <span className="flex-1 text-[13px]">Mensagem</span>
-          )}
-          {typed ? <SendHorizontal className="size-4 shrink-0 text-shared-text" /> : <Mic className="size-4 shrink-0" />}
+        <div className="tg-input">
+          <span className="tg-field">
+            <Paperclip className="size-4 shrink-0 text-muted" />
+            {typed ? (
+              <span className="flex-1 truncate text-[13px] text-ink">
+                {typed}
+                <span className="tg-caret" />
+              </span>
+            ) : (
+              <span className="flex-1 text-[13px] text-muted">Mensagem</span>
+            )}
+          </span>
+          <span className={cn("tg-send", typed && "is-on")}>{typed ? <SendHorizontal className="size-4" /> : <Mic className="size-4" />}</span>
         </div>
+        <span className="tg-home" />
       </div>
     </div>
   );

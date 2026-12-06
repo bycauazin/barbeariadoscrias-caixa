@@ -9,7 +9,9 @@ mais a tesoura entre as seções. Como a ideia nasceu e como cada uma foi feita:
 - [chat.tsx](chat.tsx): o bot do Telegram num celular; abre no meio de uma conversa e novas mensagens vão chegando
   sem fim enquanto o celular aparece: as do barbeiro são digitadas letra a letra no campo e enviadas; o bot responde
   na hora (o Salvar apertado, uma conta da barbearia). Avisa a seção qual passo está na tela (Escreva, Confira,
-  Salve) para destacar o item ao lado.
+  Salve) para destacar o item ao lado. Visual de aparelho (estilos `.tg-*` em landing.css): moldura com botões
+  laterais, ilha e barra de status, fundo pontilhado, balões arredondados com horário, rascunho "Confere?" com os
+  botões abaixo (como o teclado de botões do Telegram), campo em pílula e botão de enviar que fica vermelho ao digitar.
 - [reports.tsx](reports.tsx): a tela Relatórios em HTML (blocos, faturamento por dia, horários cheios, clientes
   sumidos); ao aparecer, os números contam, as barras crescem e os horários acendem, uma vez.
 - [rail.tsx](rail.tsx): a barra de seções à direita (computador, onde cabe): um ícone por seção, o marcador desliza
