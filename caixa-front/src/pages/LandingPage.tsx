@@ -136,13 +136,22 @@ function DragHint({ gone }: { gone: boolean }) {
   );
 }
 
-const DOCKS = ["pole-dock"]; // more ids here make more stops on the way down (the client tried two and kept one)
+/** Where a text ends on the right: the widest line of a heading's visible copy (for docking beside it). */
+function textRight(heading: Element | null) {
+  if (!heading) return null;
+  const range = document.createRange();
+  range.selectNodeContents(heading);
+  let right = 0;
+  for (const r of range.getClientRects()) right = Math.max(right, r.right);
+  return right || null;
+}
 
 /**
- * Scrolling down, the pole comes along to the second section: it keeps its height on the screen while it
- * slides over and shrinks, and lands beside the Telegram heading (#pole-dock) as that heading arrives.
- * Scrolling back up brings it home. The path is read from the page on each frame, so it follows any
- * layout. Off under reduced motion.
+ * Scrolling down, the pole comes along to the second section and lands right beside the end of the Telegram
+ * heading (#pole-dock gives the height and the room; the text gives the side). On the way it really moves
+ * on the screen: it goes down from where it was to 60% of the screen, along an arc, leaning, and shrinks.
+ * Scrolling back up brings it home. Read from the page on each frame, so it follows any layout. Off under
+ * reduced motion.
  */
 function usePoleDock(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -155,39 +164,36 @@ function usePoleDock(enabled: boolean) {
     const place = () => {
       raf = 0;
       const y = window.scrollY;
-      const box = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + y + r.height / 2, h: r.height });
-      const home = box(slot.getBoundingClientRect());
-      const docks = DOCKS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el).map((el) => box(el.getBoundingClientRect()));
-      // Keyframes on the scroll: [scroll, place]. A dock is reached when it comes to the pole's height on screen.
-      const keys: { s: number; at: typeof home }[] = [{ s: 0, at: home }];
-      docks.forEach((d, i) => {
-        const s = d.y - home.y;
-        const prev = keys[keys.length - 1]!;
-        if (s <= prev.s) return;
-        if (i > 0) keys.push({ s: Math.min(s - 1, prev.s + Math.min(window.innerHeight * 0.3, (s - prev.s) * 0.35)), at: prev.at }); // ride along
-        keys.push({ s, at: d });
-      });
-      if (keys.length < 2 || !home.h) {
+      const vh = window.innerHeight;
+      const a = slot.getBoundingClientRect();
+      const dockEl = document.getElementById("pole-dock");
+      const b = dockEl?.getBoundingClientRect();
+      if (!b || !a.height) {
         stage.style.transform = "";
         return;
       }
-      const last = keys[keys.length - 1]!;
-      let at = last.at;
-      let moving = false;
-      if (y < last.s) {
-        const i = keys.findIndex((k, n) => n > 0 && y < k.s);
-        const a = keys[i - 1]!;
-        const b = keys[i]!;
-        const t = Math.max(0, (y - a.s) / (b.s - a.s));
-        const e = t * t * (3 - 2 * t);
-        at = { x: a.at.x + (b.at.x - a.at.x) * e, y: a.at.y + (b.at.y - a.at.y) * t, h: a.at.h + (b.at.h - a.at.h) * e };
-        moving = y > 0 && a.at !== b.at;
+      const home = { x: a.left + a.width / 2, y: a.top + y + a.height / 2 };
+      const end = textRight(dockEl!.parentElement?.querySelector(".cut-h-a") ?? null);
+      const dock = {
+        x: end === null ? b.left + b.width / 2 : Math.min(b.right - b.width / 2, end + 12 + b.width / 2),
+        y: b.top + y + b.height / 2,
+      };
+      const landY = Math.max(home.y, vh * 0.6); // where on the screen it lands (it was at home.y with the page on top)
+      const s1 = dock.y - landY; // the scroll at which it lands
+      if (s1 <= 0) {
+        stage.style.transform = "";
+        return;
       }
-      const p = Math.min(1, y / keys[1]!.s);
-      stage.style.transform = y > 0 ? `translate3d(${at.x - home.x}px, ${at.y - home.y}px, 0) scale(${at.h / home.h})` : "";
-      stage.style.setProperty("--p", p.toFixed(3));
-      stage.toggleAttribute("data-moving", moving);
-      setMoved(p > 0.02);
+      const t = Math.min(1, Math.max(0, y / s1));
+      const e = t * t * (3 - 2 * t);
+      const arc = Math.sin(Math.PI * t);
+      const dx = (dock.x - home.x) * e - arc * Math.min(56, window.innerWidth * 0.12);
+      const dy = (dock.y - home.y) * t;
+      const scale = 1 + e * (b.height / a.height - 1);
+      stage.style.transform = t > 0 ? `translate3d(${dx}px, ${dy}px, 0) rotate(${(-arc * 14).toFixed(2)}deg) scale(${scale})` : "";
+      stage.style.setProperty("--p", t.toFixed(3));
+      stage.toggleAttribute("data-moving", t > 0 && t < 1);
+      setMoved(t > 0.02);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(place);

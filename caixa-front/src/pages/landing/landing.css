@@ -248,7 +248,7 @@
 }
 @media (max-width: 640px) {
   .cut-run {
-    --roll: 2.8s;
+    --roll: 2.4s;
     --back: 23px; /* 48px scissors */
   }
   .cut-sc {

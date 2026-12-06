@@ -94,8 +94,8 @@ const CLIPS = Array.from({ length: 20 }, (_, i) => {
 });
 
 /**
- * The dotted line on top of a section. When it reaches the upper 60% of the screen, scissors cross it from
- * left to right, leave the cut in red and throw off clippings that jump or fall and fade. Again when you come
+ * The dotted line on top of a section. As soon as it rises above the lowest fifth of the screen (before it
+ * gets to the middle, so nobody waits for it on a phone), scissors cross it from left to right, leave the cut in red and throw off clippings that jump or fall and fade. Again when you come
  * back to it, at most every 5 s. Put it inside a `relative` section.
  */
 export function CutRun({ className, tone = "light" }: { className?: string; tone?: "light" | "dark" }) {
@@ -111,7 +111,7 @@ export function CutRun({ className, tone = "light" }: { className?: string; tone
         last = performance.now();
         setRun((n) => n + 1);
       },
-      { rootMargin: "0px 0px -40% 0px", threshold: 0 },
+      { rootMargin: "0px 0px -22% 0px", threshold: 0 },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -153,8 +153,20 @@ export function ScissorsCursor() {
     const fine = hasFinePointer();
     const html = document.documentElement;
 
+    // A real tap only: a finger that lands and lifts without moving. A touch that starts a scroll is
+    // cancelled by the browser (pointercancel) or moves, and leaves no scissors.
+    let touch: { x: number; y: number; t: number } | null = null;
+    const onTouchDown = (e: PointerEvent) => {
+      touch = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
+    };
+    const onTouchCancel = () => {
+      touch = null;
+    };
     const onTap = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") return;
+      const start = touch;
+      touch = null;
+      if (e.pointerType === "mouse" || !start) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10 || performance.now() - start.t > 500) return;
       const el = document.createElement("div");
       el.className = "tap-snip";
       el.style.left = `${e.clientX}px`;
@@ -163,8 +175,15 @@ export function ScissorsCursor() {
       document.body.appendChild(el);
       window.setTimeout(() => el.remove(), 520);
     };
-    window.addEventListener("pointerdown", onTap, { passive: true });
-    if (!fine) return () => window.removeEventListener("pointerdown", onTap);
+    window.addEventListener("pointerdown", onTouchDown, { passive: true });
+    window.addEventListener("pointercancel", onTouchCancel, { passive: true });
+    window.addEventListener("pointerup", onTap, { passive: true });
+    const offTouch = () => {
+      window.removeEventListener("pointerdown", onTouchDown);
+      window.removeEventListener("pointercancel", onTouchCancel);
+      window.removeEventListener("pointerup", onTap);
+    };
+    if (!fine) return offTouch;
 
     const sc = ref.current;
     if (!sc) return undefined;
@@ -228,7 +247,7 @@ export function ScissorsCursor() {
     return () => {
       cancelAnimationFrame(raf);
       html.classList.remove("sc-cursor");
-      window.removeEventListener("pointerdown", onTap);
+      offTouch();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
