@@ -76,13 +76,6 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect((await d.agent.post("/api/v1/services").set("Origin", ORIGIN).send({ name: "Corte", priceCents: 3000 })).status).toBe(403);
   },
 
-  "POST /services/suggested": async ({ a, c, d, shop1 }) => {
-    await serviceOf(a, "Corte Um");
-    expect((await c.agent.post("/api/v1/services/suggested").set("Origin", ORIGIN).send()).status).toBe(201);
-    expect(await prisma.service.count({ where: { shopId: shop1.id } })).toBe(1);
-    expect((await d.agent.post("/api/v1/services/suggested").set("Origin", ORIGIN).send()).status).toBe(403);
-  },
-
   "PUT /services/order": async ({ a, c, d }) => {
     const one = await serviceOf(a, "Corte Um");
     const two = await serviceOf(a, "Barba Um");

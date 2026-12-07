@@ -1,7 +1,8 @@
 import { AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./Button";
+import { HelpButton, HelpPanel } from "./Help";
 
 /** Placeholder while loading: a calm pulse. */
 export function Skeleton({ className }: { className?: string }) {
@@ -17,7 +18,7 @@ export function Spinner({ label = "Carregando…", className }: { label?: string
   );
 }
 
-/** Empty list: explains what goes here and offers the next action. */
+/** Empty list: what goes here (the explanation behind a "?") and the next action. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -31,6 +32,7 @@ export function EmptyState({
   action?: ReactNode;
   className?: string;
 }) {
+  const [showHelp, setShowHelp] = useState(false);
   return (
     <div className={cn("sheet flex flex-col items-center gap-3 border-dashed px-6 py-12 text-center", className)}>
       {Icon && (
@@ -39,8 +41,11 @@ export function EmptyState({
         </div>
       )}
       <div className="max-w-sm">
-        <h3 className="text-[16px] font-[600]">{title}</h3>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h3 className="inline-flex items-center gap-1 text-[16px] font-[600]">
+          {title}
+          {description && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
+        </h3>
+        {description && showHelp && <HelpPanel className="mt-2 text-left">{description}</HelpPanel>}
       </div>
       {action}
     </div>

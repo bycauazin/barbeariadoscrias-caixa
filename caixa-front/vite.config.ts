@@ -21,7 +21,9 @@ const pwa = VitePWA({
     short_name: "Crias",
     description: "Caixa da barbearia: lance atendimentos e divida as contas entre os sócios.",
     lang: "pt-BR",
-    start_url: "/",
+    // Opens straight on Hoje (not the landing); the id keeps phones that already installed it on the same app.
+    id: "/",
+    start_url: "/hoje",
     scope: "/",
     display: "standalone",
     theme_color: "#161514",

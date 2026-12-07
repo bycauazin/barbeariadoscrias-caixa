@@ -1,12 +1,11 @@
 import forms from "../forms/index.ts";
 import ServiceService from "../services/ServiceService.ts";
-import { SUGGESTED_SERVICES } from "../shared/servicePresets.ts";
 import { BaseController, type Handler } from "./BaseController.ts";
 
 /** "Serviços": the shop's list (every partner). Changes go to the shop's history. */
 class ServiceController extends BaseController {
   get routes() {
-    return { base: "/services", byId: "/services/:id", order: "/services/order", suggested: "/services/suggested" };
+    return { base: "/services", byId: "/services/:id", order: "/services/order" };
   }
 
   list(): Handler {
@@ -37,13 +36,6 @@ class ServiceController extends BaseController {
   remove(): Handler {
     return async (req, res) => {
       this.ok(res, await ServiceService.remove(this.scope(req), this.input(req, forms.shared.ById).params.id));
-    };
-  }
-
-  /** First access: fill an empty list with the suggested services. */
-  loadSuggested(): Handler {
-    return async (req, res) => {
-      this.created(res, await ServiceService.loadPreset(this.scope(req), SUGGESTED_SERVICES));
     };
   }
 }

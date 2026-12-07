@@ -38,6 +38,7 @@ const router = createBrowserRouter(
             { path: "contas", lazy: page(() => import("@/features/bills/BillsPage"), "BillsPage") },
             { path: "relatorios", lazy: page(() => import("@/features/reports/ReportsPage"), "ReportsPage") },
             { path: "clientes", lazy: page(() => import("@/features/clients/ClientsPage"), "ClientsPage") },
+            { path: "ajuda", lazy: page(() => import("@/features/help/HelpPage"), "HelpPage") },
             // Set-up screens, used once in a while, live under Configurações.
             {
               path: "configuracoes",

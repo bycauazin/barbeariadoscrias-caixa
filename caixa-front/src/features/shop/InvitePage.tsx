@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { AuthFooter, AuthNotice, AuthShell, authLink } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/Button";
+import { HelpTip } from "@/components/ui/Help";
 import { Spinner } from "@/components/ui/States";
 import { api } from "@/lib/api";
 import { clearLinkToken, readLinkToken } from "@/lib/link-token";
@@ -66,10 +67,10 @@ export function InvitePage() {
             <Store className="mt-1 size-4 shrink-0 text-muted" aria-hidden />
             <span>
               Você foi convidado para ser sócio da <strong className="font-[600]">{shopName}</strong>, em {shop.shopCity}.
+              <HelpTip about="ser sócio" align="end">
+                Os sócios dividem as contas da barbearia e veem o que cada um pagou. O caixa de cada um, os clientes e os relatórios são só seus.
+              </HelpTip>
             </span>
-          </p>
-          <p className="mt-3 text-[14px] text-muted">
-            Os sócios dividem as contas da barbearia e veem o que cada um pagou. O caixa de cada um, os clientes e os relatórios são só seus.
           </p>
 
           {status === "authenticated" && user?.shop ? (

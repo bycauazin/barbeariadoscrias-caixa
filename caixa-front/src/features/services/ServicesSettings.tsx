@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Scissors, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Scissors } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -130,7 +130,6 @@ export function ServicesSettings() {
     run(() => api("/services/order", { method: "PUT", body: { ids } }));
   };
   const toggle = (s: ServiceItem) => run(() => api(`/services/${s.id}`, { method: "PATCH", body: { active: !s.active } }), s.active ? `“${s.name}” saiu da tela de lançar.` : `“${s.name}” voltou para a tela de lançar.`);
-  const suggest = () => run(() => api("/services/suggested", { method: "POST" }), "Lista sugerida cadastrada. Ajuste os preços quando quiser.");
 
   return (
     <div className="flex flex-col gap-4">
@@ -153,16 +152,11 @@ export function ServicesSettings() {
         <EmptyState
           icon={Scissors}
           title="Nenhum serviço ainda"
-          description="Cadastre o que vocês fazem e o preço de cada um. Dá para começar com uma lista pronta e ajustar."
+          description="Cadastre o que vocês fazem e o preço de cada um. A lista é só da sua barbearia."
           action={
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button onClick={suggest} loading={busy}>
-                <Sparkles className="size-4" aria-hidden /> Usar lista sugerida
-              </Button>
-              <Button variant="secondary" onClick={() => setEditing({})}>
-                <Plus className="size-4" aria-hidden /> Cadastrar um por um
-              </Button>
-            </div>
+            <Button onClick={() => setEditing({})}>
+              <Plus className="size-4" aria-hidden /> Cadastrar serviço
+            </Button>
           }
         />
       ) : (

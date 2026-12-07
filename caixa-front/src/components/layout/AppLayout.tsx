@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useOpenDemo } from "@/auth/useOpenDemo";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { HelpLauncher, TourProvider } from "@/features/help/Tour";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
@@ -119,7 +120,7 @@ function DesktopNav() {
 
   return (
     <nav aria-label="Principal" className="hidden flex-1 md:block">
-      <ul ref={listRef} className="relative flex w-fit items-center gap-0.5">
+      <ul ref={listRef} data-tour="nav" className="relative flex w-fit items-center gap-0.5">
         {pill && (
           <span
             className="absolute inset-y-0 rounded-sm bg-accent-soft transition-[left,width] duration-300 ease-out-soft"
@@ -151,8 +152,19 @@ function DesktopNav() {
 /**
  * Shell, phone first: a slim top bar and a tab bar docked at the bottom.
  * From md up the same sections move to the top bar and the content widens.
+ * The guided tour opens by itself once for a new account (not the demo), and
+ * the help button (tour, tutorial, install) follows every screen.
  */
 export function AppLayout() {
+  const { user } = useAuth();
+  return (
+    <TourProvider autoStart={Boolean(user?.shop && !user.onboardingCompletedAt && !user.demo)}>
+      <Shell />
+    </TourProvider>
+  );
+}
+
+function Shell() {
   useTheme(); // re-render toggles when the theme changes
   // Amounts are formatted with the privacy flag: redraw the page when it flips.
   const [hidden] = usePrivacy();
@@ -177,7 +189,9 @@ export function AppLayout() {
           <DesktopNav />
 
           <div className="ml-auto flex items-center gap-2">
-            <PrivacyToggle />
+            <span data-tour="privacy" className="inline-flex">
+              <PrivacyToggle />
+            </span>
             <ThemeToggle />
             <UserMenu />
           </div>
@@ -185,14 +199,14 @@ export function AppLayout() {
       </header>
 
       <main ref={mainRef} id="conteudo" className="mx-auto w-full max-w-[1080px] px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-9 md:pb-20">
-        <div key={`${section}|${hidden}`} className="page-enter">
+        <div key={`${section}|${hidden}`} data-tour="page" className="page-enter">
           <Outlet />
         </div>
       </main>
 
       {/* Phone navigation: tab bar docked at the bottom */}
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper md:hidden">
-        <ul className="grid pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${NAV_ITEMS.length}, minmax(0, 1fr))` }}>
+        <ul data-tour="nav" className="grid pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${NAV_ITEMS.length}, minmax(0, 1fr))` }}>
           {NAV_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink
@@ -213,6 +227,7 @@ export function AppLayout() {
           ))}
         </ul>
       </nav>
+      <HelpLauncher />
     </div>
   );
 }

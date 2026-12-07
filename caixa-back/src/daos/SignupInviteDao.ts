@@ -21,8 +21,17 @@ class SignupInviteDao {
     return this.db(options).signupInvite.findMany({
       orderBy: { createdAt: "desc" },
       take,
-      include: { createdBy: { select: { name: true } }, usedBy: { select: { name: true, email: true } } },
+      include: { createdBy: { select: { name: true } }, usedBy: { select: { name: true, email: true, emailVerifiedAt: true } } },
     });
+  }
+
+  /** A link with the account that used it (to cancel a sign-up whose e-mail was never confirmed). */
+  findWithUser(id: string, options: DaoOptions = {}) {
+    return this.db(options).signupInvite.findUnique({ where: { id }, include: { usedBy: { select: { id: true, role: true, emailVerifiedAt: true } } } });
+  }
+
+  deleteById(id: string, options: DaoOptions = {}) {
+    return this.db(options).signupInvite.delete({ where: { id } });
   }
 
   /** Cancels a link nobody used yet. Returns true when it did. */

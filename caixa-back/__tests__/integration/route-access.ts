@@ -67,7 +67,6 @@ export const ROUTE_ACCESS = {
 
   "GET /services": "shop",
   "POST /services": "shop",
-  "POST /services/suggested": "shop",
   "PUT /services/order": "shop",
   "PATCH /services/:id": "shop",
   "DELETE /services/:id": "shop",

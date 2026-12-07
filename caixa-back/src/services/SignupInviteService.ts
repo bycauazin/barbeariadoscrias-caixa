@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import SignupInviteDao from "../daos/SignupInviteDao.ts";
+import UserDao from "../daos/UserDao.ts";
+import { withTransaction } from "../database/transaction.ts";
 import type { Tx } from "../database/types.ts";
 import { INVITE_TTL_DAYS } from "../shared/constants.ts";
-import { AppError, NotFoundError } from "../shared/errors.ts";
+import { AppError, ConflictError, NotFoundError } from "../shared/errors.ts";
 import AuditService from "./AuditService.ts";
 import { appLink } from "./mail/templates.ts";
 import type { RequestMeta } from "./security/SessionService.ts";
@@ -44,14 +46,34 @@ class SignupInviteService {
       createdBy: i.createdBy?.name ?? null,
       status: i.usedAt ? ("USED" as const) : i.expiresAt <= now ? ("EXPIRED" as const) : ("OPEN" as const),
       usedAt: i.usedAt?.toISOString() ?? null,
-      usedBy: i.usedBy ? { name: i.usedBy.name, email: i.usedBy.email } : null,
+      usedBy: i.usedBy ? { name: i.usedBy.name, email: i.usedBy.email, emailVerified: Boolean(i.usedBy.emailVerifiedAt) } : null,
+      // Open, or used by a sign-up that never confirmed its e-mail (a typo in the address, for one).
+      cancellable: !i.usedAt ? i.expiresAt > now : !i.usedBy?.emailVerifiedAt,
     }));
   }
 
-  /** "Cancelar": the link stops working. A used link is not cancelled (the account already exists). */
+  /**
+   * "Cancelar": the link stops working. A link already used is cancelled only while its account has not
+   * confirmed the e-mail (say, the address was typed wrong): that account goes with it. It has no shop yet
+   * (the shop is made on confirming). Once confirmed, the account is real: remove it under Usuários.
+   */
   async cancel(adminId: string, id: string): Promise<void> {
-    if (!(await SignupInviteDao.deleteUnused(id))) throw new NotFoundError("Link não encontrado ou já usado.");
-    await AuditService.record({ userId: adminId, action: "admin.signup_invite_cancelled", entityType: "signup_invite" });
+    const removed = await withTransaction(async (tx) => {
+      const invite = await SignupInviteDao.findWithUser(id, { tx });
+      if (!invite) throw new NotFoundError("Link não encontrado.");
+      if (!invite.usedAt) {
+        if (!(await SignupInviteDao.deleteUnused(id, { tx }))) throw new NotFoundError("Link não encontrado ou já usado.");
+        return null;
+      }
+      const user = invite.usedBy;
+      if (user?.emailVerifiedAt || user?.role === "ADMIN") {
+        throw new ConflictError("Este link já virou uma conta confirmada. Para tirar, exclua a conta em Usuários.");
+      }
+      await SignupInviteDao.deleteById(id, { tx });
+      if (user) await UserDao.deleteById(user.id, { tx });
+      return user?.id ?? null;
+    });
+    await AuditService.record({ userId: adminId, action: "admin.signup_invite_cancelled", entityType: "signup_invite", metadata: { unconfirmedUserRemoved: removed } });
   }
 
   /** What /cadastro checks before showing the form: the link still works. */

@@ -57,6 +57,29 @@ describe("cadastro fechado: só pelo link", () => {
   });
 
 
+  it("a link used with a mistyped e-mail can be cancelled (the unconfirmed account goes); a confirmed one cannot", async () => {
+    const { agent } = await signedInAdmin();
+    const anon = request(app);
+    const wrong = tokenIn((await agent.post("/api/v1/admin/signup-invites").set("Origin", ORIGIN).send({ label: "Marcos" })).body.data.url);
+    const typo = { ...signupBody, email: "marcos@exmaple.com", signupToken: wrong };
+    expect((await anon.post("/api/v1/auth/register").set("Origin", ORIGIN).send(typo)).status).toBe(202);
+    let [link] = (await agent.get("/api/v1/admin/signup-invites")).body.data;
+    expect(link).toMatchObject({ status: "USED", cancellable: true, usedBy: { email: "marcos@exmaple.com", emailVerified: false } });
+    expect((await agent.delete(`/api/v1/admin/signup-invites/${link.id}`).set("Origin", ORIGIN)).status).toBe(204);
+    expect(await prisma.user.count({ where: { email: "marcos@exmaple.com" } })).toBe(0);
+    expect((await agent.get("/api/v1/admin/signup-invites")).body.data).toHaveLength(0);
+
+    // A new link, the right e-mail, confirmed: now it is a real account and stays.
+    const right = tokenIn((await agent.post("/api/v1/admin/signup-invites").set("Origin", ORIGIN).send({ label: "Marcos" })).body.data.url);
+    expect((await anon.post("/api/v1/auth/register").set("Origin", ORIGIN).send({ ...signupBody, signupToken: right })).status).toBe(202);
+    const confirm = tokenIn(MailService.outbox.findLast((m) => m.to === "marcos@example.com")?.text);
+    expect((await anon.post("/api/v1/auth/verify-email").set("Origin", ORIGIN).send({ token: confirm })).status).toBe(200);
+    [link] = (await agent.get("/api/v1/admin/signup-invites")).body.data;
+    expect(link).toMatchObject({ status: "USED", cancellable: false, usedBy: { emailVerified: true } });
+    expect((await agent.delete(`/api/v1/admin/signup-invites/${link.id}`).set("Origin", ORIGIN)).status).toBe(409);
+    expect(await prisma.user.count({ where: { email: "marcos@example.com" } })).toBe(1);
+  });
+
   it("a partner's invite also works with the sign-up closed", async () => {
     const ana = await createLoggedInUser({ name: "Ana" });
     await createShop({ name: "Barbearia da Ana" }, [ana]);

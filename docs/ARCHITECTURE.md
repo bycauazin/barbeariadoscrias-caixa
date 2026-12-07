@@ -216,7 +216,7 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
   o mesmo cliente) e é criado fora do Histórico: desfazer o lançamento mantém o nome para as sugestões.
 - **Fechamento do dia**: total, contagem e cada forma de pagamento (todas listadas, zero quando não usada).
 - "Mais usados primeiro" conta só os itens do próprio barbeiro nos últimos 90 dias.
-- A demonstração ganha a lista sugerida e três semanas de atendimentos para cada sócio fictício (`demoData.ts`).
+- A demonstração ganha uma lista fictícia de serviços (`DEMO_SERVICES`) e três semanas de atendimentos para cada sócio fictício (`demoData.ts`).
 - A tabela de preços real da Barbearia dos Crias (vigente desde 01/12/2026) fica em `shared/servicePresets.ts` e
   entra pelo script `npm run shop:crias`.
 

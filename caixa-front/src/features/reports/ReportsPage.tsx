@@ -12,6 +12,7 @@ import {
   Receipt,
   Scissors,
   Trophy,
+  UserRoundCheck,
   UserRoundX,
   Users,
   Wallet,
@@ -20,6 +21,7 @@ import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Input } from "@/components/ui/Field";
+import { HelpTip } from "@/components/ui/Help";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { NoShop } from "@/features/shop/NoShop";
@@ -31,7 +33,7 @@ import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import type { Report } from "@/types/api";
 import { BarList, DailyBars, WeekHourHeatmap } from "./charts";
-import { civil, dm, WEEKDAYS } from "./days";
+import { civil, dm, WEEKDAY_NAMES, WEEKDAYS } from "./days";
 
 type Preset = "today" | "7d" | "month" | "custom";
 const PRESETS: readonly { key: Preset; label: string }[] = [
@@ -43,9 +45,9 @@ const PRESETS: readonly { key: Preset; label: string }[] = [
 
 const paymentIcon = (key: string): LucideIcon => PAYMENT_METHODS.find((m) => m.key === key)?.icon ?? Wallet;
 
-/** "↗ +12,5%" in green, "↘ −8%" in wine, "= 0%" neutral; "vs. anterior" after it. */
-function Change({ value, onDark = false }: { value: number | null; onDark?: boolean }) {
-  if (value === null) return <span className={onDark ? "text-bg/70" : "text-faint"}>sem base para comparar</span>;
+/** "↗ +12,5%" in green, "↘ −8%" in wine, "= 0%" neutral; then what it is compared with, in words ("em relação a ontem"). */
+function Change({ value, against, onDark = false }: { value: number | null; against: string; onDark?: boolean }) {
+  if (value === null) return <span className={onDark ? "text-bg/70" : "text-faint"}>nada antes para comparar</span>;
   const Icon = value > 0 ? ArrowUpRight : value < 0 ? ArrowDownRight : Minus;
   const tone = onDark ? "bg-bg/12 text-bg" : value > 0 ? "bg-pos-soft text-pos" : value < 0 ? "bg-danger-soft text-danger" : "bg-sunk text-muted";
   return (
@@ -55,16 +57,19 @@ function Change({ value, onDark = false }: { value: number | null; onDark?: bool
         {value > 0 ? "+" : ""}
         {value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
       </span>
-      <span className={onDark ? "text-bg/70" : "text-faint"}>vs. anterior</span>
+      <span className={onDark ? "text-bg/70" : "text-faint"}>{against}</span>
     </span>
   );
 }
 
-function Tile({ label, value, hint, icon: Icon, dark = false }: { label: string; value: ReactNode; hint: ReactNode; icon: LucideIcon; dark?: boolean }) {
+function Tile({ label, value, hint, icon: Icon, dark = false, help }: { label: string; value: ReactNode; hint: ReactNode; icon: LucideIcon; dark?: boolean; help?: ReactNode }) {
   return (
     <div className={cn("flex flex-col gap-2 rounded-[var(--radius-lg)] border px-4 py-3.5 sm:px-5", dark ? "border-ink bg-ink text-bg" : "sheet")}>
       <div className="flex items-center justify-between gap-2">
-        <p className={cn("text-[12.5px] font-[560]", dark ? "text-bg/75" : "text-muted")}>{label}</p>
+        <p className={cn("flex items-center gap-0.5 text-[12.5px] font-[560]", dark ? "text-bg/75" : "text-muted")}>
+          {label}
+          {help && <HelpTip about={label}>{help}</HelpTip>}
+        </p>
         <span className={cn("grid size-7 place-items-center rounded-md", dark ? "bg-bg/12" : "bg-sunk text-ink")} aria-hidden>
           <Icon className="size-4" />
         </span>
@@ -132,6 +137,10 @@ export function ReportsPage() {
     if (f && t && f <= t) setParams({ periodo: "custom", de: f, ate: t }, { replace: true });
   };
 
+  const daysIn = data ? Math.round((civil(data.period.to).getTime() - civil(data.period.from).getTime()) / 86_400_000) + 1 : 1;
+  const against = preset === "today" ? "em relação a ontem" : daysIn === 1 ? "em relação ao dia anterior" : `em relação aos ${daysIn} dias anteriores`;
+  const times = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
@@ -181,24 +190,28 @@ export function ReportsPage() {
           </p>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile label="Seu lucro" icon={PiggyBank} dark value={formatBRL(data.profit.profitCents)} hint={<Change value={data.change.profit} onDark />} />
-            <Tile label="Faturamento" icon={Wallet} value={formatBRL(data.totals.revenueCents)} hint={<Change value={data.change.revenue} />} />
+            <Tile
+              label="Seu lucro"
+              icon={PiggyBank}
+              dark
+              value={formatBRL(data.profit.profitCents)}
+              hint={<Change value={data.change.profit} against={against} onDark />}
+              help={`Faturamento ${formatBRL(data.profit.revenueCents)} menos a sua parte nas despesas da barbearia, ${formatBRL(data.profit.mySharedExpensesCents)}.`}
+            />
+            <Tile label="Faturamento" icon={Wallet} value={formatBRL(data.totals.revenueCents)} hint={<Change value={data.change.revenue} against={against} />} />
             <Tile
               label="Atendimentos"
               icon={Scissors}
               value={data.totals.count}
               hint={
                 <>
-                  <Change value={data.change.count} />
+                  <Change value={data.change.count} against={against} />
                   {data.totals.courtesyCount > 0 && <span className="mt-1 block text-[12px] text-muted">{data.totals.courtesyCount === 1 ? "1 cortesia" : `${data.totals.courtesyCount} cortesias`}</span>}
                 </>
               }
             />
-            <Tile label="Ticket médio" icon={Receipt} value={data.totals.averageTicketCents === null ? "—" : formatBRL(data.totals.averageTicketCents)} hint={<Change value={data.change.averageTicket} />} />
+            <Tile label="Ticket médio" icon={Receipt} value={data.totals.averageTicketCents === null ? "—" : formatBRL(data.totals.averageTicketCents)} hint={<Change value={data.change.averageTicket} against={against} />} />
           </div>
-          <p className="-mt-2 text-[12.5px] text-muted">
-            Lucro = faturamento {formatBRL(data.profit.revenueCents)} − sua parte nas despesas {formatBRL(data.profit.mySharedExpensesCents)}
-          </p>
 
           {data.totals.count > 0 && <Highlights data={data} />}
 
@@ -208,57 +221,58 @@ export function ReportsPage() {
             <>
               {data.byDay.length > 1 && (
                 <Card>
-                  <CardHeader icon={CalendarDays} title="Faturamento por dia" description="Toque numa barra para ver o dia." />
+                  <CardHeader icon={CalendarDays} title="Faturamento por dia" description="Cada barra é um dia. Toque numa barra para ver quanto entrou e quantos atendimentos teve. A linha tracejada é a média." />
                   <div className="px-4 py-4 sm:px-5">
                     <DailyBars days={data.byDay} />
                   </div>
                 </Card>
               )}
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
                 <Card>
-                  <CardHeader icon={Scissors} title="Por serviço" description="O que mais rendeu." />
+                  <CardHeader icon={Scissors} title="Por serviço" description="Quanto cada serviço rendeu. Ao lado do nome, quantas vezes você fez; a % é a parte dele no total." />
                   <div className="px-4 py-4 sm:px-5">
                     <BarList
                       empty="Nenhum serviço no período."
-                      rows={data.byService.slice(0, 10).map((s) => ({ key: s.name, label: s.name, valueCents: s.revenueCents, detail: `${s.count}×`, icon: serviceIcon(s.icon) }))}
+                      rows={data.byService.slice(0, 10).map((s) => ({ key: s.name, label: s.name, valueCents: s.revenueCents, detail: times(s.count), icon: serviceIcon(s.icon) }))}
                     />
                   </div>
                 </Card>
+                <div className="flex flex-col gap-4">
                 <Card>
-                  <CardHeader icon={Wallet} title="Por forma de pagamento" description="Como os clientes pagaram." />
+                  <CardHeader icon={Wallet} title="Por forma de pagamento" description="Quanto entrou em cada forma. Ao lado do nome, quantas vezes os clientes pagaram assim." />
                   <div className="px-4 py-4 sm:px-5">
                     <BarList
                       empty="Nenhum pagamento no período."
                       rows={data.byPayment
                         .filter((p) => p.count > 0)
                         .sort((a, b) => b.revenueCents - a.revenueCents)
-                        .map((p) => ({ key: p.method, label: paymentLabel(p.method), valueCents: p.revenueCents, detail: `${p.count}×`, icon: paymentIcon(p.method) }))}
+                        .map((p) => ({ key: p.method, label: paymentLabel(p.method), valueCents: p.revenueCents, detail: times(p.count), icon: paymentIcon(p.method) }))}
                     />
                   </div>
                 </Card>
-              </div>
-
-              <Card>
-                <CardHeader icon={Clock} title="Movimento" description="Atendimentos por dia da semana e horário." />
-                <div className="px-4 py-4 sm:px-5">
-                  <WeekHourHeatmap grid={data.weekdayHour} />
+                <Card>
+                  <CardHeader icon={Clock} title="Movimento" description="Cada quadrado é um horário da semana. Quanto mais vermelho, mais atendimentos. Toque num quadrado para ver quantos." />
+                  <div className="px-4 py-4 sm:px-5">
+                    <WeekHourHeatmap grid={data.weekdayHour} />
+                  </div>
+                </Card>
                 </div>
-              </Card>
+              </div>
             </>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={cn("grid gap-4", data.goneClients.length > 0 && "lg:grid-cols-2 lg:items-start")}>
             <Card>
-              <CardHeader icon={Trophy} title="Melhores clientes" description="Quem mais gastou no período." />
+              <CardHeader icon={Trophy} title="Melhores clientes" description="Quem mais gastou com você no período. Só entra quem tem nome no lançamento." />
               {data.topClients.length === 0 ? (
                 <p className="flex items-center gap-2 px-5 py-4 text-[14px] text-muted">
                   <Users className="size-4 shrink-0" aria-hidden /> Nenhum cliente com nome no período. Ponha o nome ao lançar para ver aqui.
                 </p>
               ) : (
-                <ol className="divide-y divide-rule">
+                <ol className={cn("-mb-px grid", data.goneClients.length === 0 && "lg:grid-cols-2")}>
                   {data.topClients.map((c, i) => (
-                    <li key={c.id} className="flex items-center gap-3 px-5 py-2.5 text-[14px]">
+                    <li key={c.id} className="flex items-center gap-3 border-b border-rule px-5 py-2.5 text-[14px]">
                       <span className={cn("num flex w-5 justify-center text-[13px] font-[650]", i === 0 ? "text-accent-text" : "text-faint")}>
                         {i === 0 ? <Crown className="size-4" aria-label="1º" /> : `${i + 1}º`}
                       </span>
@@ -273,20 +287,18 @@ export function ReportsPage() {
                 </ol>
               )}
             </Card>
+            {data.goneClients.length > 0 && (
             <Card>
               <CardHeader
                 icon={UserRoundX}
                 title="Clientes sumidos"
-                description="Não voltam há mais de 30 dias."
+                description="Clientes que vinham e não voltam há mais de 30 dias. Bom para mandar uma mensagem chamando de volta."
                 actions={
                   <Link to="/clientes?filtro=sumidos" className="text-[13.5px] font-[560] text-accent-text underline-offset-4 hover:underline">
                     Ver todos
                   </Link>
                 }
               />
-              {data.goneClients.length === 0 ? (
-                <p className="px-5 py-4 text-[14px] text-muted">Ninguém sumido. Boa!</p>
-              ) : (
                 <ul className="divide-y divide-rule">
                   {data.goneClients.slice(0, 8).map((c) => (
                     <li key={c.id} className="flex items-center gap-3 px-5 py-2.5 text-[14px]">
@@ -296,9 +308,20 @@ export function ReportsPage() {
                     </li>
                   ))}
                 </ul>
-              )}
             </Card>
+            )}
           </div>
+          {data.goneClients.length === 0 && (
+            <p className="sheet flex items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-3 text-[14px]">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-pos-soft text-pos" aria-hidden>
+                <UserRoundCheck className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-[600]">Nenhum cliente sumido</span>
+                <span className="block text-[13px] text-muted">Todo mundo voltou nos últimos 30 dias.</span>
+              </span>
+            </p>
+          )}
         </>
       )}
     </div>
@@ -323,16 +346,16 @@ function Highlights({ data }: { data: Report }) {
   }
   const topService = data.byService[0];
   if (topService) {
-    items.push({ key: "service", icon: serviceIcon(topService.icon), label: "Serviço que mais rendeu", value: topService.name, detail: `${formatBRL(topService.revenueCents)} · ${topService.count}×` });
+    items.push({ key: "service", icon: serviceIcon(topService.icon), label: "Serviço que mais rendeu", value: topService.name, detail: `${formatBRL(topService.revenueCents)} · ${topService.count === 1 ? "1 vez" : `${topService.count} vezes`}` });
   }
   let peak = { day: 0, hour: 0, n: 0 };
   data.weekdayHour.forEach((row, day) => row.forEach((n, hour) => n > peak.n && (peak = { day, hour, n })));
   if (peak.n > 0) {
-    items.push({ key: "hour", icon: Clock, label: "Horário mais cheio", value: `${WEEKDAYS[peak.day]}, ${peak.hour}h`, detail: `${peak.n} ${peak.n === 1 ? "atendimento" : "atendimentos"}` });
+    items.push({ key: "hour", icon: Clock, label: "Horário mais cheio", value: `${WEEKDAY_NAMES[peak.day]}, ${peak.hour}h`, detail: `${peak.n} ${peak.n === 1 ? "atendimento" : "atendimentos"}` });
   }
   const topPay = [...data.byPayment].sort((a, b) => b.count - a.count)[0];
   if (topPay && topPay.count > 0) {
-    items.push({ key: "pay", icon: paymentIcon(topPay.method), label: "Pagamento mais usado", value: paymentLabel(topPay.method), detail: `${topPay.count}× · ${formatBRL(topPay.revenueCents)}` });
+    items.push({ key: "pay", icon: paymentIcon(topPay.method), label: "Pagamento mais usado", value: paymentLabel(topPay.method), detail: `${topPay.count === 1 ? "1 vez" : `${topPay.count} vezes`} · ${formatBRL(topPay.revenueCents)}` });
   }
   if (items.length === 0) return null;
   return (

@@ -208,9 +208,8 @@ function ClientSheet({ client, others, onClose, onSaved }: { client: ClientRow; 
           <h3 id="merge-title" className="text-[13px] font-[600]">
             É a mesma pessoa que outro cliente?
           </h3>
-          <p className="text-[13.5px] text-muted">Junte os dois: as visitas de “{client.name}” passam para o outro nome e “{client.name}” sai da lista.</p>
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Juntar com" className="min-w-44 flex-1">
+            <Field label="Juntar com" hint={`Junte os dois: as visitas de “${client.name}” passam para o outro nome e “${client.name}” sai da lista.`} className="min-w-44 flex-1">
               {(p) => (
                 <Select {...p} value={intoId} onChange={(e) => setIntoId(e.target.value)}>
                   <option value="">Escolha o cliente</option>

@@ -75,15 +75,6 @@ class ServiceService {
     });
   }
 
-  /** First access: fills an EMPTY list with a ready-made one (`SUGGESTED_SERVICES`). */
-  async loadPreset(scope: ShopScope, preset: readonly ServicePreset[]) {
-    return withTransaction(async (tx) => {
-      if ((await ServiceDao.count(scope, {}, { tx })) > 0) throw new ConflictError("A barbearia já tem serviços cadastrados.");
-      await ServiceDao.createMany(scope, preset.map((s, position) => ({ name: s.name, priceCents: s.priceCents, icon: s.icon, position })), { tx });
-      return (await ServiceDao.list(scope, { tx })).map(toDto);
-    });
-  }
-
   /**
    * Applies a price table (scripts): a service with the same name (any case)
    * gets the new price and comes back active; a missing one is added at the

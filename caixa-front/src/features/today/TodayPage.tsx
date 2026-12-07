@@ -77,11 +77,11 @@ export function TodayPage() {
               {closing && closing.courtesyCount > 0 ? ` · ${closing.courtesyCount} ${closing.courtesyCount === 1 ? "cortesia" : "cortesias"}` : ""}
             </span>
           </div>
-          <Button size="lg" className="w-full justify-center text-[17px]" onClick={() => setSheet({})} disabled={!data}>
+          <Button data-tour="launch" size="lg" className="w-full justify-center text-[17px]" onClick={() => setSheet({})} disabled={!data}>
             <Plus className="size-5" aria-hidden /> Lançar atendimento
           </Button>
           {/* Closing by payment method */}
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Fechamento por forma de pagamento">
+          <dl data-tour="closing" className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Fechamento por forma de pagamento">
             {PAYMENT_METHODS.map(({ key, label, icon: Icon }) => {
               const slot = closing?.byPayment.find((p) => p.method === key);
               return (

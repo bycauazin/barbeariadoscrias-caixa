@@ -214,9 +214,13 @@ function FixedBillSheet({ bill, onClose, onSaved }: { bill?: FixedBill | undefin
             </div>
           ) : (
             <>
-              <p className="text-[13.5px] text-muted">Mudou de casa, cancelou a internet? Escolha o último mês dela. Os meses antes que ainda não foram pagos continuam “a pagar”.</p>
               <div className="flex flex-wrap items-end gap-3">
-                <Field label="Último mês" error={errors.endMonth} className="min-w-40 flex-1">
+                <Field
+                  label="Último mês"
+                  error={errors.endMonth}
+                  hint="Mudou de casa, cancelou a internet? Escolha o último mês dela. Os meses antes que ainda não foram pagos continuam “a pagar”."
+                  className="min-w-40 flex-1"
+                >
                   {(p) => <Input {...p} type="month" min={bill.startMonth} value={endMonth} onChange={(e) => setEndMonth(e.target.value)} />}
                 </Field>
                 <Button variant="secondary" loading={saving} disabled={!endMonth} onClick={() => close(endMonth)} className="mb-px">

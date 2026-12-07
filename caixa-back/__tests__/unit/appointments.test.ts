@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appointmentTotal, byMostUsed, dayClosing, isClockTime, localDateTime, paymentParts, paymentText, splitError } from "../../src/utils/appointmentUtils.ts";
-import { CRIAS_PRICE_LIST, SERVICE_ICONS, SUGGESTED_SERVICES } from "../../src/shared/servicePresets.ts";
+import { CRIAS_PRICE_LIST, DEMO_SERVICES, SERVICE_ICONS } from "../../src/shared/servicePresets.ts";
 import { PAYMENT_METHODS, SERVICE_NAME_MAX } from "../../src/shared/constants.ts";
 
 describe("appointment rules", () => {
@@ -100,7 +100,7 @@ describe("service presets", () => {
   });
 
   it("every preset fits the rules (unique name, length, positive price, known icon)", () => {
-    for (const list of [CRIAS_PRICE_LIST, SUGGESTED_SERVICES]) {
+    for (const list of [CRIAS_PRICE_LIST, DEMO_SERVICES]) {
       const names = list.map((s) => s.name.toLowerCase());
       expect(new Set(names).size).toBe(names.length);
       for (const s of list) {

@@ -192,7 +192,12 @@ function usePoleDock(enabled: boolean) {
         return;
       }
       const poleMid = a.top + a.height / 2; // the slot stays put; only the stage flies
-      const target = poleMid < vh * (FLY_AT + (flight.target === 1 ? FLY_GAP : 0)) ? 1 : 0;
+      // On a phone the pole may sit above 40% even at the very top of the page: then it would never come
+      // home. So both points stay below where it sits with the page at the top.
+      const top = poleMid + y;
+      const leave = Math.min(vh * FLY_AT, top - 60);
+      const back = Math.min(vh * (FLY_AT + FLY_GAP), (leave + top) / 2);
+      const target = poleMid < (flight.target === 1 ? back : leave) ? 1 : 0;
       if (flight.pos < 0) flight.pos = flight.from = flight.target = target; // opened mid-page: no flight
       if (target !== flight.target) {
         flight.from = flight.pos;

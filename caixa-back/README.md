@@ -66,7 +66,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `/api/v1/admin/users`, `/api/v1/admin/shops` | só o admin da plataforma: contas, liberar (`POST /users/:id/approve`, cria a barbearia pedida), excluir; lista de barbearias (nomes, nunca valores) |
 | `/api/v1/invites/preview` | público: nome e cidade da barbearia de um link de convite |
 | `/api/v1/shop`, `/api/v1/shop/invite`, `/api/v1/shop/join` | a barbearia do usuário logado (sem id na URL): ver e editar, gerar/cancelar convite; entrar com um convite |
-| `/api/v1/services` | lista de serviços da barbearia (todos os sócios): `GET`, `POST`, `POST /suggested` (lista pronta, só com a lista vazia), `PUT /order`, `PATCH /:id`, `DELETE /:id` (desativa se já foi usado) |
+| `/api/v1/services` | lista de serviços da barbearia (todos os sócios): `GET`, `POST`, `PUT /order`, `PATCH /:id`, `DELETE /:id` (desativa se já foi usado) |
 | `/api/v1/appointments`, `/api/v1/clients` | atendimentos do próprio barbeiro: `GET ?date=` (dia + fechamento), `GET /top-services`, `POST`, `GET/PUT/DELETE /:id`; `GET /clients` |
 | `/api/v1/history` | Histórico: `?scope=me` (individual) ou `?scope=shop`; `POST /:id/undo` e `/:id/undo-from` (só o autor) |
 

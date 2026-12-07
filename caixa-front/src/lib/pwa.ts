@@ -46,6 +46,14 @@ export function platform(): "ios" | "android" | "desktop" {
 }
 
 /** { canPrompt, install } — install() opens the browser's own "Instalar app" dialog. */
+/**
+ * Opened inside another app's browser (Instagram, Facebook, WhatsApp on Android, TikTok…): it cannot
+ * install. The page has to be opened in Safari or Chrome first.
+ */
+export function isInAppBrowser(): boolean {
+  return /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|TikTok|musical_ly|Line\/|; wv\)/i.test(navigator.userAgent);
+}
+
 export function useInstallPrompt() {
   const [, setTick] = useState(0);
   useEffect(() => {

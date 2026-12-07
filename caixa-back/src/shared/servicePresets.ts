@@ -2,8 +2,9 @@
  * Ready-made service lists (names, prices in cents, Lucide icons), so nobody
  * has to type them. No imports from other layers.
  *
- * - SUGGESTED_SERVICES: the first-access suggestion for any shop (and the
- *   demo). Typical prices; the partners change them in Configurações → Serviços.
+ * - DEMO_SERVICES: the fictional list of the demonstration only. A real shop
+ *   starts empty: each one types its own list and prices (or the operator loads
+ *   them with `npm run shop:services`), there is no suggested list.
  * - CRIAS_PRICE_LIST: the real price table of the Barbearia dos Crias, in
  *   effect from 2026-12-01 (photo of the shop's price board, sent by the user
  *   on 2026-12-04). Loaded by `npm run shop:crias`.
@@ -15,7 +16,7 @@ export const SERVICE_ICONS = Object.freeze(["scissors", "scissors-line-dashed", 
 export type ServiceIcon = (typeof SERVICE_ICONS)[number];
 export type ServicePreset = { name: string; priceCents: number; icon: ServiceIcon };
 
-export const SUGGESTED_SERVICES: readonly ServicePreset[] = Object.freeze([
+export const DEMO_SERVICES: readonly ServicePreset[] = Object.freeze([
   { name: "Corte", priceCents: 3500, icon: "scissors" },
   { name: "Corte disfarçado", priceCents: 4000, icon: "scissors-line-dashed" },
   { name: "Corte + barba", priceCents: 5500, icon: "sparkles" },

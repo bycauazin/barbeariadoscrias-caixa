@@ -19,7 +19,7 @@ const demoEmail = () => `demo-${randomBytes(9).toString("base64url").toLowerCase
  * Each visitor gets their own copy (nobody sees what another visitor typed),
  * built through the same services as the real app so every rule holds. A copy
  * is deleted when the visitor leaves it or after DEMO_LIFETIME_HOURS.
- * It comes with the suggested service list and three weeks of appointments
+ * It comes with the demo service list and three weeks of appointments
  * for each partner, and the shop's shared bills (demoData.ts).
  */
 class DemoService {

@@ -2,6 +2,7 @@ import { CalendarClock, History, MessageCircle, Scissors, ShieldCheck, Smartphon
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { HelpTip } from "@/components/ui/Help";
 import { cn } from "@/lib/cn";
 
 /** Set-up screens: things you register once and touch now and then. */
@@ -34,8 +35,10 @@ export function SettingsLayout() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="label">Configurações</p>
-          <p className="mt-1 text-[14px] text-muted">O que você mexe de vez em quando. No dia a dia, use a tela Hoje.</p>
+          <p className="label flex items-center gap-0.5">
+            Configurações
+            <HelpTip about="Configurações">O que você mexe de vez em quando. No dia a dia, use a tela Hoje.</HelpTip>
+          </p>
         </div>
       </div>
       {/* Phone: one row that scrolls sideways. From md up: a column on the left, the screen on the right. */}

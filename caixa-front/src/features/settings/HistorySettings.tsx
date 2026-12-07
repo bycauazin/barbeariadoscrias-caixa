@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
+import { HelpTip } from "@/components/ui/Help";
 import { PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -76,6 +77,7 @@ export function HistorySettings() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Histórico" description="Tudo o que foi lançado, editado ou excluído. Errou algo? Desfaça e tudo volta como estava." />
 
+      <div className="flex items-center gap-1">
       <div role="tablist" aria-label="Qual histórico" className="flex w-fit gap-1 rounded-sm bg-sunk p-1">
         {SCOPES.map((s) => (
           <button
@@ -90,7 +92,10 @@ export function HistorySettings() {
           </button>
         ))}
       </div>
-      <p className="-mt-1 text-[13.5px] text-muted">{SCOPES.find((s) => s.key === scope)?.description}</p>
+        <HelpTip about="esta aba" align="end">
+          {SCOPES.find((s) => s.key === scope)?.description}
+        </HelpTip>
+      </div>
 
       {error ? (
         <ErrorState error={error} onRetry={reload} />

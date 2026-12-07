@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Field";
+import { HelpTip } from "@/components/ui/Help";
 import { Badge, PageHeader } from "@/components/ui/Layout";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
@@ -94,6 +95,9 @@ function SignupLinks() {
   const [label, setLabel] = useState("");
   const [made, setMade] = useState<SignupInviteMade | null>(null);
   const [busy, setBusy] = useState(false);
+  // A used link whose sign-up never confirmed the e-mail: cancelling it removes that account, so ask first.
+  const [undoing, setUndoing] = useState<AdminSignupInvites[number] | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   async function make() {
     setBusy(true);
@@ -119,13 +123,17 @@ function SignupLinks() {
     }
   }
 
-  async function cancel(id: string) {
+  async function cancel(id: string, used = false) {
+    setCancelling(true);
     try {
       await api(`/admin/signup-invites/${id}`, { method: "DELETE" });
-      toast.success("Link cancelado. Ele deixou de funcionar.");
+      toast.success(used ? "Cadastro desfeito. Gere um link novo para a pessoa." : "Link cancelado. Ele deixou de funcionar.");
+      setUndoing(null);
       reload();
     } catch (error) {
       toast.error((error as Error).message);
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -134,11 +142,11 @@ function SignupLinks() {
     <section className="sheet overflow-hidden">
       <p className="flex items-center gap-2 border-b border-rule bg-sunk/50 px-4 py-2 text-[12.5px] font-[580] text-muted md:px-5">
         <Link2 className="size-4" aria-hidden /> Links de cadastro
+        <HelpTip about="links de cadastro">
+          Para alguém abrir a própria barbearia sem passar pela liberação, mesmo com o cadastro fechado. Vale por 7 dias e funciona uma vez. A barbearia começa vazia, e os valores dela são só dela.
+        </HelpTip>
       </p>
       <div className="flex flex-col gap-3 px-4 py-4 md:px-5">
-        <p className="text-[13.5px] text-muted">
-          Para alguém abrir a própria barbearia sem passar pela liberação, mesmo com o cadastro fechado. Vale por 7 dias e funciona uma vez. A barbearia começa vazia, e os valores dela são só dela.
-        </p>
         {made ? (
           <>
             <p className="text-[14px] text-ink-2">Mande este link. Por segurança, ele aparece só agora.</p>
@@ -168,14 +176,16 @@ function SignupLinks() {
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-[14px] font-[560]">
                   {l.label ?? "Sem nome"}
-                  {l.status === "USED" ? <Badge tone="positive">usado</Badge> : l.status === "EXPIRED" ? <Badge tone="neutral">vencido</Badge> : <Badge tone="warning">aberto</Badge>}
+                  {l.status === "USED" && l.usedBy && !l.usedBy.emailVerified ? (
+                    <Badge tone="warning">e-mail não confirmado</Badge>
+                  ) : l.status === "USED" ? <Badge tone="positive">usado</Badge> : l.status === "EXPIRED" ? <Badge tone="neutral">vencido</Badge> : <Badge tone="warning">aberto</Badge>}
                 </p>
                 <p className="text-[12.5px] text-faint">
                   {l.usedBy ? `${l.usedBy.name} · ${l.usedBy.email}` : l.status === "OPEN" ? `vale até ${DATE.format(new Date(l.expiresAt))}` : `venceu em ${DATE.format(new Date(l.expiresAt))}`}
                 </p>
               </div>
-              {l.status === "OPEN" && (
-                <Button variant="ghost" size="sm" onClick={() => cancel(l.id)}>
+              {l.cancellable && (
+                <Button variant="ghost" size="sm" onClick={() => (l.status === "USED" ? setUndoing(l) : cancel(l.id))}>
                   Cancelar
                 </Button>
               )}
@@ -183,6 +193,15 @@ function SignupLinks() {
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={Boolean(undoing)}
+        onClose={() => setUndoing(null)}
+        onConfirm={() => undoing && cancel(undoing.id, true)}
+        loading={cancelling}
+        confirmLabel="Desfazer cadastro"
+        title="Desfazer este cadastro?"
+        description={`A conta ${undoing?.usedBy?.email ?? ""} nunca confirmou o e-mail (pode ter sido digitado errado). Ela é apagada e o link deixa de valer. Depois, gere um link novo para a pessoa.`}
+      />
     </section>
   );
 }

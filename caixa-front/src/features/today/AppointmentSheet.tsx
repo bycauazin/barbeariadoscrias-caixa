@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { HelpTip } from "@/components/ui/Help";
 import { Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { serviceIcon } from "@/features/services/service-icons";
@@ -252,9 +253,10 @@ export function AppointmentSheet({
     >
       <form id="appointment-form" onSubmit={save} noValidate className="flex flex-col gap-5">
         {appointment && (
-          <p className="-mb-2 text-[12.5px] text-muted">
+          <p className="-mb-2 flex items-center gap-0.5 text-[12.5px] text-muted">
             Lançado em {stamp(appointment.createdAt)}
-            {appointment.edited && ` · editado em ${stamp(appointment.updatedAt)}`}. Errou? Mude aqui; o Histórico guarda como era.
+            {appointment.edited && ` · editado em ${stamp(appointment.updatedAt)}`}
+            <HelpTip about="editar">Errou? Mude aqui e salve. O Histórico guarda como era, e dá para desfazer.</HelpTip>
           </p>
         )}
         {/* 1. What was done */}

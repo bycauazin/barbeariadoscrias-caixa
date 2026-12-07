@@ -1,13 +1,13 @@
-import type { LucideIcon } from "lucide-react";
+import { Clock, Flame, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
-import { civil, dm, WEEKDAYS } from "./days";
+import { civil, dm, WEEKDAY_NAMES, WEEKDAYS } from "./days";
 
 /**
  * Report charts in plain SVG/CSS (no chart library). Magnitude only, so one
  * hue: the ink (grafite/osso), lighter → darker; the pole red marks only the
- * one thing to look at (the best day, the leader of a list). Thin bars with
+ * one thing to look at (the best day, the leader of a list) and the "Movimento" map. Thin bars with
  * rounded data ends on a baseline, 2px gaps, recessive axes, values in text colors.
  * Every chart has a readout (hover or tap) and the numbers are also in a
  * table or list next to it, so nothing depends on seeing the color.
@@ -159,7 +159,7 @@ export function BarList({
 }
 
 /**
- * "Movimento": appointments per weekday × hour. One hue, lighter → darker
+ * "Movimento": appointments per weekday × hour. The accent red, faint → strong
  * (count), cells with a 2px gap; a readout on hover/tap and a legend.
  * Monday first (a barbershop's week); only the hours with any movement,
  * at least 9h–19h.
@@ -172,7 +172,8 @@ export function WeekHourHeatmap({ grid }: { grid: readonly (readonly number[])[]
   const last = Math.max(19, ...used);
   const hours = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const max = Math.max(1, ...grid.flat());
-  const level = (n: number) => (n === 0 ? 0 : 12 + Math.round((n / max) * 78));
+  const level = (n: number) => (n === 0 ? 0 : 18 + Math.round((n / max) * 82));
+  const red = (pct: number) => (pct === 0 ? "var(--sunk)" : `color-mix(in oklab, var(--accent) ${pct}%, var(--sunk))`);
   const peak = (() => {
     let best = { day: 6, hour: 10, n: 0 };
     grid.forEach((row, day) => row.forEach((n, hour) => n > best.n && (best = { day, hour, n })));
@@ -183,24 +184,27 @@ export function WeekHourHeatmap({ grid }: { grid: readonly (readonly number[])[]
 
   return (
     <figure className="flex flex-col gap-2">
-      <p className="min-h-5 text-[13.5px] text-muted" aria-live="polite">
+      <p className="flex min-h-5 items-center gap-1.5 text-[13.5px] text-muted" aria-live="polite">
         {shown && (
           <>
-            <span className="font-[600] text-ink">
-              {WEEKDAYS[shown.day]} {shown.hour}h
-            </span>{" "}
-            · {shownCount} {shownCount === 1 ? "atendimento" : "atendimentos"}
-            {!active && " (horário mais cheio)"}
+            {!active ? <Flame className="size-4 shrink-0 text-accent-text" aria-hidden /> : <Clock className="size-4 shrink-0" aria-hidden />}
+            <span>
+              <span className="font-[600] text-ink">
+                {WEEKDAY_NAMES[shown.day]}, {shown.hour}h
+              </span>
+              : {shownCount} {shownCount === 1 ? "atendimento" : "atendimentos"}
+              {!active && " · o horário mais cheio"}
+            </span>
           </>
         )}
       </p>
       <div className="overflow-x-auto">
-        <table className="border-separate border-spacing-[2px] text-[11px]" onMouseLeave={() => setActive(null)}>
+        <table className="w-full table-fixed border-separate border-spacing-[3px] text-[11px]" style={{ minWidth: hours.length * 24 + 36 }} onMouseLeave={() => setActive(null)}>
           <thead>
             <tr>
-              <th />
+              <th className="w-9" />
               {hours.map((h) => (
-                <th key={h} scope="col" className="w-6 min-w-6 font-[500] text-faint sm:w-7 sm:min-w-7">
+                <th key={h} scope="col" className="font-[500] text-faint">
                   {h % 2 === 0 ? `${h}h` : ""}
                 </th>
               ))}
@@ -223,8 +227,8 @@ export function WeekHourHeatmap({ grid }: { grid: readonly (readonly number[])[]
                         onMouseEnter={() => setActive({ day, hour })}
                         onFocus={() => setActive({ day, hour })}
                         onClick={() => setActive({ day, hour })}
-                        className={cn("block size-6 rounded-[4px] sm:size-7", on && "ring-2 ring-ink ring-offset-1 ring-offset-paper")}
-                        style={{ background: n === 0 ? "var(--sunk)" : `color-mix(in oklab, var(--ink) ${level(n)}%, var(--paper))` }}
+                        className={cn("block h-7 w-full rounded-[4px] transition-transform hover:scale-110", on && "ring-2 ring-ink ring-offset-1 ring-offset-paper")}
+                        style={{ background: red(level(n)) }}
                       />
                     </td>
                   );
@@ -237,7 +241,7 @@ export function WeekHourHeatmap({ grid }: { grid: readonly (readonly number[])[]
       <div className="flex items-center gap-1.5 text-[12px] text-faint" aria-hidden>
         menos
         {[0, 25, 50, 75, 100].map((p) => (
-          <span key={p} className="size-3.5 rounded-[3px]" style={{ background: p === 0 ? "var(--sunk)" : `color-mix(in oklab, var(--ink) ${12 + Math.round(p * 0.78)}%, var(--paper))` }} />
+          <span key={p} className="size-3.5 rounded-[3px]" style={{ background: red(p === 0 ? 0 : 18 + Math.round(p * 0.82)) }} />
         ))}
         mais
       </div>

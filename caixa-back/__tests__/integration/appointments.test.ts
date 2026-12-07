@@ -56,15 +56,6 @@ describe("serviços (shop list)", () => {
     expect(after.totalCents).toBe(3000);
   });
 
-  it("loads the suggested list only into an empty list", async () => {
-    const { a, send } = await setup();
-    const list = (await send(a, "post", "/services/suggested")).body.data;
-    expect(list.length).toBeGreaterThan(5);
-    expect((await send(a, "post", "/services/suggested")).status).toBe(409);
-    const history = (await a.agent.get("/api/v1/history?scope=shop")).body.data;
-    expect(history[0].summary).toBe(`Cadastrou ${list.length} serviços`);
-  });
-
   it("applies the Barbearia dos Crias price table (script), and again without duplicating", async () => {
     const { a, shop, service } = await setup();
     await service("vermelhão", 9000); // same name, other case and price

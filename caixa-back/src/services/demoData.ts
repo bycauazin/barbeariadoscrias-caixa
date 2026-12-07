@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, Shop } from "@prisma/client";
 import type { Tx } from "../database/types.ts";
 import { PAYMENT_METHODS } from "../shared/constants.ts";
-import { SUGGESTED_SERVICES } from "../shared/servicePresets.ts";
+import { DEMO_SERVICES } from "../shared/servicePresets.ts";
 import { localDateTime } from "../utils/appointmentUtils.ts";
 import { addDays, civilDateToDb } from "../utils/dateUtils.ts";
 import { splitEqually } from "../utils/splitUtils.ts";
@@ -10,7 +10,7 @@ import { changesOf, runWithHistory, tracked } from "../shared/history.ts";
 import HistoryService from "./HistoryService.ts";
 
 /**
- * Fictional weeks of a demonstration shop: the suggested service list, for
+ * Fictional weeks of a demonstration shop: the demo service list, for
  * each fictional partner their own clients and appointments, and the shop's
  * shared bills (fixed bills, expenses, one settlement). Written
  * straight into the transaction (a demo is not an action of anyone's
@@ -21,7 +21,7 @@ const CLIENTS = [
   ["João Pedro", "Caio", "Matheus", "Lucas Silva", "Gabriel", "Rafa do 12", "Thiago", "Vinícius", "Enzo", "Davi", "Murilo", "Pedro Henrique"],
   ["Bruno", "Leandro", "Igor", "Felipe", "Juninho", "Renan", "Samuel", "Kauã", "Arthur", "Otávio", "Wesley", "Nicolas"],
 ];
-/** Weights of each suggested service (corte and disfarçado sell the most). */
+/** Weights of each demo service (corte and disfarçado sell the most). */
 const WEIGHTS = [6, 9, 5, 3, 3, 1, 2, 1, 1, 1];
 const PAYMENT_WEIGHTS = [6, 3, 1, 2];
 
@@ -37,7 +37,7 @@ const hhmm = (minutes: number): string => `${String(Math.floor(minutes / 60)).pa
 export async function fillDemoShop(tx: Tx, shop: Shop, partners: { id: string; name: string }[]): Promise<void> {
   const partnerIds = partners.map((p) => p.id);
   const services = await tx.service.createManyAndReturn({
-    data: SUGGESTED_SERVICES.map((s, position) => ({ shopId: shop.id, name: s.name, priceCents: s.priceCents, icon: s.icon, position })),
+    data: DEMO_SERVICES.map((s, position) => ({ shopId: shop.id, name: s.name, priceCents: s.priceCents, icon: s.icon, position })),
   });
   const now = localDateTime(shop.timezone);
   const nowMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3));

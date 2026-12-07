@@ -1,7 +1,8 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./Button";
+import { HelpButton, HelpPanel } from "./Help";
 
 /**
  * Modal built on the native <dialog>: focus trapping, Esc to close and
@@ -29,6 +30,7 @@ export function Dialog({
   focusField?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -102,11 +104,12 @@ export function Dialog({
       {open && (
         <div className="flex max-h-[calc(var(--vvh,100dvh)*0.92)] flex-col">
           <header className="flex items-start justify-between gap-4 border-b border-rule px-4 py-3 sm:px-6 sm:py-4">
-            <div>
-              <h2 id="dialog-title" className="display text-[18px]">
+            <div className="min-w-0">
+              <h2 id="dialog-title" className="display flex items-center gap-1 text-[18px]">
                 {title}
+                {description && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
               </h2>
-              {description && <p className="mt-0.5 text-[13px] text-muted sm:text-sm">{description}</p>}
+              {description && showHelp && <HelpPanel className="mt-1.5">{description}</HelpPanel>}
             </div>
             <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Fechar">
               <X className="size-4" />

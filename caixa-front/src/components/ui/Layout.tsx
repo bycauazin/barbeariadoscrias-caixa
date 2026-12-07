@@ -34,6 +34,7 @@ export function Card({ className, children, ...props }: HTMLAttributes<HTMLEleme
   );
 }
 
+/** Card title + actions. Like PageHeader, the explanation (`description`) waits behind a "?". */
 export function CardHeader({
   title,
   description,
@@ -48,8 +49,10 @@ export function CardHeader({
   icon?: LucideIcon;
   className?: string;
 }) {
+  const [showHelp, setShowHelp] = useState(false);
   return (
-    <div className={cn("flex items-start justify-between gap-4 border-b border-rule px-5 py-4", className)}>
+    <div className={cn("flex flex-col gap-3 border-b border-rule px-5 py-4", className)}>
+    <div className="flex items-start justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         {Icon && (
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sunk text-ink" aria-hidden>
@@ -57,11 +60,15 @@ export function CardHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h2 className={cn("text-[15px] font-[620]", Icon && "leading-8")}>{title}</h2>
-          {description && <p className={cn("text-sm text-muted", Icon ? "-mt-1" : "mt-0.5")}>{description}</p>}
+          <h2 className={cn("flex items-center gap-1 text-[15px] font-[620]", Icon ? "min-h-8" : "min-h-7")}>
+            {title}
+            {description && <HelpButton open={showHelp} onClick={() => setShowHelp((v) => !v)} about={title} />}
+          </h2>
         </div>
       </div>
       {actions}
+    </div>
+      {description && showHelp && <HelpPanel>{description}</HelpPanel>}
     </div>
   );
 }
