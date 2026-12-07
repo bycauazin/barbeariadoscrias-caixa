@@ -1,10 +1,10 @@
-import { Globe, LogOut, Presentation, Settings } from "lucide-react";
+import { CircleHelp, Compass, Globe, LogOut, Presentation, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useOpenDemo } from "@/auth/useOpenDemo";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
-import { HelpLauncher, TourProvider } from "@/features/help/Tour";
+import { HelpLauncher, TourProvider, useTour } from "@/features/help/Tour";
 import { cn } from "@/lib/cn";
 import { usePrivacy } from "@/lib/privacy";
 import { useTheme } from "@/lib/theme";
@@ -45,8 +45,11 @@ function UserMenu() {
   const navigate = useNavigate();
   const leaveDemo = useLeaveDemo();
   const { openDemo } = useOpenDemo();
+  const tour = useTour();
   const initials = user?.name?.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const items: MenuItem[] = [
+    { label: "Fazer o tour", icon: Compass, onSelect: tour.start },
+    { label: "Como usar", icon: CircleHelp, onSelect: () => navigate("/ajuda") },
     { label: "Configurações", icon: Settings, onSelect: () => navigate("/configuracoes") },
     { label: "Página de apresentação", icon: Globe, onSelect: () => navigate("/") },
     { label: "Ver demonstração", icon: Presentation, onSelect: openDemo, hidden: user?.demo },
@@ -158,7 +161,7 @@ function DesktopNav() {
 export function AppLayout() {
   const { user } = useAuth();
   return (
-    <TourProvider autoStart={Boolean(user?.shop && !user.onboardingCompletedAt && !user.demo)}>
+    <TourProvider autoStart={Boolean(user?.shop && !user.demo)}>
       <Shell />
     </TourProvider>
   );
