@@ -209,6 +209,68 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect(await prisma.appointment.findUnique({ where: { id: appointment.id } })).not.toBeNull();
   },
 
+  // ───── Livro da Pimenta (individual): only the barber who wrote it; B, C and D never reach it ─────
+
+  "GET /pimenta": async ({ a, b, c, d }) => {
+    await fiadoOf(a);
+    expect((await a.agent.get("/api/v1/pimenta")).body.data.totalCents).toBe(3000);
+    for (const other of [b, c]) {
+      const res = await other.agent.get("/api/v1/pimenta");
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ totalCents: 0, clients: [] });
+      expect(JSON.stringify(res.body)).not.toContain("Fiado da Ana");
+    }
+    expect((await d.agent.get("/api/v1/pimenta")).status).toBe(403);
+  },
+
+  "GET /pimenta/clients/:id": async ({ a, b, c, d }) => {
+    const { clientId } = await fiadoOf(a);
+    expect((await a.agent.get(`/api/v1/pimenta/clients/${clientId}`)).body.data.balanceCents).toBe(3000);
+    for (const other of [b, c]) expect((await other.agent.get(`/api/v1/pimenta/clients/${clientId}`)).status).toBe(404);
+    expect((await d.agent.get(`/api/v1/pimenta/clients/${clientId}`)).status).toBe(403);
+  },
+
+  "POST /pimenta/entries": async ({ a, b, c, d }) => {
+    await fiadoOf(a);
+    // B writing the same name gets a client of their own: A's book does not change.
+    for (const other of [b, c]) expect((await other.agent.post("/api/v1/pimenta/entries").set("Origin", ORIGIN).send({ clientName: "Fiado da Ana", amountCents: 500 })).status).toBe(201);
+    expect((await a.agent.get("/api/v1/pimenta")).body.data.totalCents).toBe(3000);
+    expect((await d.agent.post("/api/v1/pimenta/entries").set("Origin", ORIGIN).send({ clientName: "X", amountCents: 500 })).status).toBe(403);
+    // A user id or shop id in the body is refused (strict body).
+    expect((await b.agent.post("/api/v1/pimenta/entries").set("Origin", ORIGIN).send({ clientName: "X", amountCents: 500, userId: a.user.id })).status).toBe(422);
+  },
+
+  "PATCH /pimenta/entries/:id": async ({ a, b, c, d }) => {
+    const { entryId } = await fiadoOf(a);
+    for (const other of [b, c]) expect((await other.agent.patch(`/api/v1/pimenta/entries/${entryId}`).set("Origin", ORIGIN).send({ amountCents: 1 })).status).toBe(404);
+    expect((await d.agent.patch(`/api/v1/pimenta/entries/${entryId}`).set("Origin", ORIGIN).send({ amountCents: 1 })).status).toBe(403);
+    expect((await prisma.tabEntry.findUnique({ where: { id: entryId } }))?.amountCents).toBe(3000);
+  },
+
+  "DELETE /pimenta/entries/:id": async ({ a, b, c, d }) => {
+    const { entryId } = await fiadoOf(a);
+    for (const other of [b, c]) expect((await other.agent.delete(`/api/v1/pimenta/entries/${entryId}`).set("Origin", ORIGIN).send()).status).toBe(404);
+    expect((await d.agent.delete(`/api/v1/pimenta/entries/${entryId}`).set("Origin", ORIGIN).send()).status).toBe(403);
+    expect(await prisma.tabEntry.findUnique({ where: { id: entryId } })).not.toBeNull();
+  },
+
+  "POST /pimenta/payments": async ({ a, b, c, d }) => {
+    const { clientId } = await fiadoOf(a);
+    // Another barber cannot mark A's client as paid (the client is not found in their book).
+    for (const other of [b, c]) expect((await other.agent.post("/api/v1/pimenta/payments").set("Origin", ORIGIN).send({ clientId, amountCents: 1000, method: "PIX" })).status).toBe(404);
+    expect((await d.agent.post("/api/v1/pimenta/payments").set("Origin", ORIGIN).send({ clientId, amountCents: 1000, method: "PIX" })).status).toBe(403);
+    expect(await prisma.tabPayment.count()).toBe(0);
+  },
+
+  "DELETE /pimenta/payments/:id": async ({ a, b, c, d }) => {
+    const { clientId } = await fiadoOf(a);
+    await a.agent.post("/api/v1/pimenta/payments").set("Origin", ORIGIN).send({ clientId, amountCents: 1000, method: "PIX" });
+    const payment = await prisma.tabPayment.findFirstOrThrow();
+    for (const other of [b, c]) expect((await other.agent.delete(`/api/v1/pimenta/payments/${payment.id}`).set("Origin", ORIGIN).send()).status).toBe(404);
+    expect((await d.agent.delete(`/api/v1/pimenta/payments/${payment.id}`).set("Origin", ORIGIN).send()).status).toBe(403);
+    expect(await prisma.tabPayment.count()).toBe(1);
+  },
+
   "POST /shop/leave": async ({ a, b, c, d, shop1 }) => {
     // C leaving its own shop never touches shop 1; D has no shop to leave.
     expect((await c.agent.post("/api/v1/shop/leave").set("Origin", ORIGIN).send({ shopId: shop1.id })).status).toBe(204);
@@ -396,6 +458,14 @@ async function appointmentOf(member: TestUser): Promise<{ id: string; items: { s
   const res = await member.agent.post("/api/v1/appointments").set("Origin", ORIGIN).send({ items: [{ serviceId: service.id }], paymentMethod: "PIX", clientName: "João da Ana" });
   expect(res.status).toBe(201);
   return res.body.data;
+}
+
+/** A debt written in the member's Livro da Pimenta (R$ 30,00, client "Fiado da Ana"). */
+async function fiadoOf(member: TestUser): Promise<{ clientId: string; entryId: string }> {
+  const res = await member.agent.post("/api/v1/pimenta/entries").set("Origin", ORIGIN).send({ clientName: "Fiado da Ana", amountCents: 3000, note: "Pomada" });
+  expect(res.status).toBe(201);
+  const entry = res.body.data.moves.find((m: { kind: string }) => m.kind === "entry");
+  return { clientId: res.body.data.client.id, entryId: entry.id };
 }
 
 /** An individual action of A, written directly (individual tables come in stage 2). */

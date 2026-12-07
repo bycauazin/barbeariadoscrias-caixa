@@ -3,7 +3,7 @@
  * the service hands in the barber's own appointments and the dates. Money in
  * integer cents. Nothing here ever sees another partner's rows.
  */
-import { paymentParts } from "./appointmentUtils.ts";
+import { isCourtesy, paymentParts, type ReceivedPayment } from "./appointmentUtils.ts";
 import { addDays } from "./dateUtils.ts";
 
 /** `paymentMethod` null = cortesia (total 0); `splitMethod`/`splitCents` = the second part of a split payment. */
@@ -13,6 +13,8 @@ export type ReportAppointment = {
   paymentMethod: string | null;
   splitMethod?: string | null;
   splitCents?: number | null;
+  /** Part left in the Livro da Pimenta (fiado). */
+  owedCents?: number | null;
   totalCents: number;
   clientId: string | null;
   items: readonly { serviceId: string | null; name: string; priceCents: number }[];
@@ -54,7 +56,7 @@ export type Totals = { revenueCents: number; count: number; courtesyCount: numbe
 /** Cortesias count as appointments but not in the average ticket (it is the average of what was paid). */
 export function totalsOf(appointments: readonly ReportAppointment[]): Totals {
   const revenueCents = appointments.reduce((sum, a) => sum + a.totalCents, 0);
-  const courtesyCount = appointments.filter((a) => !a.paymentMethod).length;
+  const courtesyCount = appointments.filter(isCourtesy).length;
   return { revenueCents, count: appointments.length, courtesyCount, averageTicketCents: averageCents(revenueCents, appointments.length - courtesyCount) };
 }
 
@@ -74,20 +76,28 @@ export function byService(appointments: readonly ReportAppointment[]): { name: s
 }
 
 /**
- * Revenue and count per payment method, every method listed (in `methods`
- * order). A split payment counts each part in its method.
+ * Money in per payment method, every method listed (in `methods` order). A
+ * split payment counts each part in its method. The fiado part of an
+ * appointment is not money in; what clients paid back from the Livro da
+ * Pimenta in the period (`received`) is, on the day it was paid.
  */
-export function byPayment<M extends string>(appointments: readonly ReportAppointment[], methods: readonly M[]): { method: M; count: number; revenueCents: number }[] {
+export function byPayment<M extends string>(appointments: readonly ReportAppointment[], methods: readonly M[], received: readonly ReceivedPayment[] = []): { method: M; count: number; revenueCents: number }[] {
   const rows = new Map(methods.map((method) => [method as string, { method, count: 0, revenueCents: 0 }]));
-  for (const a of appointments) {
-    for (const part of paymentParts(a)) {
-      const row = rows.get(part.method);
-      if (!row) continue;
-      row.count += 1;
-      row.revenueCents += part.cents;
-    }
-  }
+  const add = (method: string, cents: number) => {
+    const row = rows.get(method);
+    if (!row) return;
+    row.count += 1;
+    row.revenueCents += cents;
+  };
+  for (const a of appointments) for (const part of paymentParts(a)) add(part.method, part.cents);
+  for (const r of received) add(r.method, r.amountCents);
   return [...rows.values()];
+}
+
+/** Livro da Pimenta in a period: fiado left by the period's appointments and what was paid back in it. */
+export function tabMoves(appointments: readonly ReportAppointment[], received: readonly ReceivedPayment[]): { owedCents: number; fiadoCount: number; receivedCents: number } {
+  const owed = appointments.filter((a) => (a.owedCents ?? 0) > 0);
+  return { owedCents: owed.reduce((sum, a) => sum + (a.owedCents ?? 0), 0), fiadoCount: owed.length, receivedCents: received.reduce((sum, r) => sum + r.amountCents, 0) };
 }
 
 /**

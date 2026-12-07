@@ -76,6 +76,8 @@ model User {
   clients          Client[]
   appointments     Appointment[]
   appointmentItems AppointmentItem[]
+  tabEntries       TabEntry[]
+  tabPayments      TabPayment[]
 
   telegram       TelegramLink?
   telegramDrafts TelegramDraft[]
@@ -211,6 +213,8 @@ model Shop {
   clients          Client[]
   appointments     Appointment[]
   appointmentItems AppointmentItem[]
+  tabEntries       TabEntry[]
+  tabPayments      TabPayment[]
 
   expenses       ShopExpense[]
   expenseShares  ExpenseShare[]
@@ -330,6 +334,8 @@ model Client {
   shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   appointments Appointment[]
+  tabEntries   TabEntry[]
+  tabPayments  TabPayment[]
 
   @@unique([id, shopId, userId])
   @@index([shopId, userId])
@@ -341,8 +347,11 @@ model Client {
 /// `date` is the civil day in the shop's time zone and `time` "HH:MM".
 /// `total_cents` = sum of the items (kept by the service, CHECK >= 0).
 /// Paid in up to two methods: `split_method` + `split_cents` is the second
-/// part, the rest (total − split) went by `payment_method`. A "cortesia"
+/// part, the rest (paid − split) went by `payment_method`. A "cortesia"
 /// (free cut) has total 0 and no payment method (CHECKs in SQL).
+/// Fiado ("Livro da Pimenta"): `owed_cents` is the part not paid at the time
+/// (0 = paid in full). Paid = total − owed; when nothing was paid there is no
+/// method. A fiado always has a client (who owes it).
 model Appointment {
   id            String         @id @default(uuid(7)) @db.Uuid
   shopId        String         @map("shop_id") @db.Uuid
@@ -352,6 +361,7 @@ model Appointment {
   paymentMethod PaymentMethod? @map("payment_method")
   splitMethod   PaymentMethod? @map("split_method")
   splitCents    Int?           @map("split_cents")
+  owedCents     Int            @default(0) @map("owed_cents")
   clientId      String?        @map("client_id") @db.Uuid
   note          String?
   totalCents    Int            @map("total_cents")
@@ -391,6 +401,56 @@ model AppointmentItem {
   @@index([appointmentId])
   @@index([serviceId])
   @@map("appointment_items")
+}
+
+// ─────────────────── Livro da Pimenta (fiado, individual) ───────────────────
+
+/// A debt written straight in the "Livro da Pimenta" (an old fiado, a product,
+/// money lent): not from an appointment. A fiado from an appointment is its
+/// `owed_cents`. SQL: amount > 0.
+model TabEntry {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  shopId      String   @map("shop_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  clientId    String   @map("client_id") @db.Uuid
+  date        DateTime @db.Date
+  amountCents Int      @map("amount_cents")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId, shopId, userId], references: [id, shopId, userId], onDelete: NoAction)
+
+  @@unique([id, shopId, userId])
+  @@index([shopId, userId, clientId])
+  @@map("tab_entries")
+}
+
+/// "Recebi": a client paid (part of) what they owe. The money enters the
+/// barber's closing on this `date`, in this `method`. SQL: amount > 0.
+model TabPayment {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  shopId      String        @map("shop_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  clientId    String        @map("client_id") @db.Uuid
+  date        DateTime      @db.Date
+  time        String
+  method      PaymentMethod
+  amountCents Int           @map("amount_cents")
+  note        String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId, shopId, userId], references: [id, shopId, userId], onDelete: NoAction)
+
+  @@unique([id, shopId, userId])
+  @@index([shopId, userId, date])
+  @@index([shopId, userId, clientId])
+  @@map("tab_payments")
 }
 
 // ─────────────────── Shared bills (stage 4, "Splitwise") ───────────────────

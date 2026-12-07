@@ -20,9 +20,11 @@ import type SharedBillsService from "@api/services/SharedBillsService.ts";
 import type ReportService from "@api/services/ReportService.ts";
 import type OnboardingService from "@api/services/OnboardingService.ts";
 import type TelegramService from "@api/services/telegram/TelegramService.ts";
+import type TabService from "@api/services/TabService.ts";
 import type { AppointmentRequest as AppointmentRequestOf } from "@api/forms/appointment/Save.ts";
 import type { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@api/shared/constants.ts";
 import type ShopUpdate from "@api/forms/shop/Update.ts";
+import type { TabEntryRequest as TabEntryRequestOf, TabPaymentRequest as TabPaymentRequestOf } from "@api/forms/tab/Save.ts";
 import type { FormInput } from "@api/forms/BaseForm.ts";
 
 /** "PIX" | "CASH" | "DEBIT" | "CREDIT" (the database enum, as the API lists it). */
@@ -85,6 +87,16 @@ export type TopServices = Out<typeof AppointmentService.topServices>;
 export type ClientList = Out<typeof ClientService.list>;
 /** What the "Lançar atendimento" sheet sends (the form's input, before the API's defaults). */
 export type AppointmentRequest = AppointmentRequestOf;
+
+// ───────────── Livro da Pimenta (fiado, individual) ─────────────
+export type TabOverview = Out<typeof TabService.overview>;
+export type TabClientRow = TabOverview["clients"][number];
+export type TabClientPage = Out<typeof TabService.client>;
+export type TabMove = TabClientPage["moves"][number];
+export type ReceivedPayment = AppointmentDay["received"][number];
+/** "Anotar fiado" and "Recebi", as the screens send them. */
+export type TabEntryRequest = TabEntryRequestOf;
+export type TabPaymentRequest = TabPaymentRequestOf;
 
 // ───────────── History ─────────────
 export type HistoryList = Out<typeof HistoryService.list>;

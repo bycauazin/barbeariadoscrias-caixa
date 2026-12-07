@@ -46,6 +46,7 @@ export async function fillDemoShop(tx: Tx, shop: Shop, partners: { id: string; n
     const clients = await tx.client.createManyAndReturn({ data: (CLIENTS[index] ?? []).map((name) => ({ shopId: shop.id, userId, name })) });
     const appointments: Prisma.AppointmentCreateManyInput[] = [];
     const items: Prisma.AppointmentItemCreateManyInput[] = [];
+    const owedOf = new Map<string, { cents: number; last: string }>();
     const barba = services[4];
     for (let back = DAYS - 1; back >= 0; back--) {
       const date = addDays(now.date, -back);
@@ -62,14 +63,19 @@ export async function fillDemoShop(tx: Tx, shop: Shop, partners: { id: string; n
         if (Math.random() < 0.15 && barba) chosen.push(barba); // + barba
         const id = randomUUID();
         const total = chosen.reduce((sum, s) => sum + s.priceCents, 0);
+        const clientId = Math.random() < 0.6 ? (clients[between(0, clients.length - 1)]?.id ?? null) : null;
+        // Livro da Pimenta: now and then a known client pays half, or nothing, and owes the rest.
+        const owedCents = clientId && Math.random() < 0.07 ? (Math.random() < 0.5 ? total : Math.round(total / 2)) : 0;
+        if (clientId && owedCents > 0) owedOf.set(clientId, { cents: (owedOf.get(clientId)?.cents ?? 0) + owedCents, last: date });
         appointments.push({
           id,
           shopId: shop.id,
           userId,
           date: civilDateToDb(date),
           time: hhmm(minutes),
-          paymentMethod: pick(PAYMENT_METHODS, PAYMENT_WEIGHTS),
-          clientId: Math.random() < 0.6 ? (clients[between(0, clients.length - 1)]?.id ?? null) : null,
+          paymentMethod: owedCents === total ? null : pick(PAYMENT_METHODS, PAYMENT_WEIGHTS),
+          owedCents,
+          clientId,
           totalCents: total,
         });
         chosen.forEach((s, position) => items.push({ shopId: shop.id, userId, appointmentId: id, serviceId: s.id, name: s.name, priceCents: s.priceCents, position }));
@@ -77,8 +83,24 @@ export async function fillDemoShop(tx: Tx, shop: Shop, partners: { id: string; n
     }
     await tx.appointment.createMany({ data: appointments });
     await tx.appointmentItem.createMany({ data: items });
+    await fillDemoTab(tx, shop, userId, clients, owedOf, now);
   }
   await fillDemoBills(tx, shop, partners);
+}
+
+/**
+ * Livro da Pimenta of the demo: an old fiado written straight in the book
+ * (from before the app) and, for the first client who owes, half paid back
+ * by Pix on the last day they came. Balances never go below zero.
+ */
+async function fillDemoTab(tx: Tx, shop: Shop, userId: string, clients: { id: string }[], owedOf: Map<string, { cents: number; last: string }>, now: { date: string; time: string }): Promise<void> {
+  const old = clients.at(-1);
+  if (old) await tx.tabEntry.create({ data: { shopId: shop.id, userId, clientId: old.id, date: civilDateToDb(addDays(now.date, -DAYS)), amountCents: 4000, note: "Fiado antigo do caderno" } });
+  const [first] = owedOf.entries();
+  if (!first) return;
+  const [clientId, owed] = first;
+  const half = Math.floor(owed.cents / 2);
+  if (half > 0) await tx.tabPayment.create({ data: { shopId: shop.id, userId, clientId, date: civilDateToDb(owed.last), time: owed.last === now.date ? now.time : "19:30", method: "PIX", amountCents: half } });
 }
 
 /**

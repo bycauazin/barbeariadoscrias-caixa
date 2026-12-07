@@ -73,7 +73,7 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
         .map((i) => i.name);
     const day = new Date(row.date).toISOString(); // a civil date (UTC midnight), Date or JSON string
     const when = `${day.slice(8, 10)}/${day.slice(5, 7)} ${row.time}`;
-    if (!change.before) return `Lançou atendimento: ${names("after").join(" + ")} · ${row.paymentMethod ? `${formatBRL(row.totalCents)} · ${paymentText(row)}` : "cortesia"}`;
+    if (!change.before) return `Lançou atendimento: ${names("after").join(" + ")} · ${row.totalCents > 0 ? `${formatBRL(row.totalCents)} · ${paymentText(row)}` : "cortesia"}`;
     if (!change.after) return `Excluiu o atendimento de ${when}: ${names("before").join(" + ")} · ${formatBRL(row.totalCents)}`;
     const { before: b, after: a } = change;
     const parts: string[] = [];
@@ -81,6 +81,28 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
     if (paymentText(b) !== paymentText(a)) parts.push(`pagamento de ${paymentText(b)} para ${paymentText(a)}`);
     if (dayMonth(b.date) !== dayMonth(a.date)) parts.push(`dia para ${dayMonth(a.date)}`);
     return `Editou o atendimento de ${when}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  },
+  // Livro da Pimenta (individual): a debt written straight in the book, or a payment received.
+  (of) => {
+    const change = of("tabEntry")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    if (!row) return null;
+    const what = row.note ? ` (${row.note})` : "";
+    if (!change.before) return `Anotou fiado no Livro da Pimenta: ${formatBRL(row.amountCents)}${what}`;
+    if (!change.after) return `Apagou um fiado do Livro da Pimenta: ${formatBRL(row.amountCents)}${what}`;
+    const { before: b, after: a } = change;
+    return b.amountCents !== a.amountCents ? `Mudou um fiado do Livro da Pimenta de ${formatBRL(b.amountCents)} para ${formatBRL(a.amountCents)}` : `Editou um fiado do Livro da Pimenta${what}`;
+  },
+  (of) => {
+    const change = of("tabPayment")[0];
+    if (!change) return null;
+    const row = change.after ?? change.before;
+    if (!row) return null;
+    const text = `${formatBRL(row.amountCents)} (${PAYMENT_LABELS[row.method]})`;
+    if (!change.before) return `Recebeu do Livro da Pimenta: ${text}`;
+    if (!change.after) return `Apagou um recebimento do Livro da Pimenta de ${dayMonth(row.date)}: ${text}`;
+    return `Editou um recebimento do Livro da Pimenta: ${text}`;
   },
   // Contas da barbearia (shared): the shop's "mural". A fixed bill's payment first (it is an expense too).
   (of) => {

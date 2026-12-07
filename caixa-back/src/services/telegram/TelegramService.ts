@@ -219,7 +219,7 @@ class TelegramService {
     } else if (query === "closing") text = msg.closing(await ReportService.quick(scope, "today"));
     else if (query === "latest") {
       const rows = await AppointmentDao.listLatest(scope, 5);
-      text = msg.latest(rows.map((r) => ({ date: dbToCivilDate(r.date), time: r.time, items: r.items, totalCents: r.totalCents, paymentMethod: r.paymentMethod, splitMethod: r.splitMethod, splitCents: r.splitCents, client: r.client })));
+      text = msg.latest(rows.map((r) => ({ date: dbToCivilDate(r.date), time: r.time, items: r.items, totalCents: r.totalCents, paymentMethod: r.paymentMethod, splitMethod: r.splitMethod, splitCents: r.splitCents, owedCents: r.owedCents, client: r.client })));
     } else if (query === "owe") text = msg.owe((await SharedBillsService.balance(scope)).debts);
     else if (query === "reports") text = msg.reportsLink();
     else if (query === "clients") text = msg.clientsLink();

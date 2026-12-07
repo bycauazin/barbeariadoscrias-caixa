@@ -8,7 +8,7 @@ import type { HistoryScope, Prisma } from "@prisma/client";
  * can be undone later.
  *
  * Two scopes, never mixed in one action:
- * - INDIVIDUAL: a barber's own data (appointments, clients). Only they see it.
+ * - INDIVIDUAL: a barber's own data (appointments, clients, Livro da Pimenta). Only they see it.
  * - SHOP: the shop itself, its service list and the shared bills. Every
  *   partner sees it; only the author undoes it.
  * Login, password, sessions, invites and 2FA are never recorded (audit_logs).
@@ -25,6 +25,8 @@ export const TRACKED_MODELS = new Map([
   ["client", "INDIVIDUAL"],
   ["appointment", "INDIVIDUAL"],
   ["appointmentItem", "INDIVIDUAL"],
+  ["tabEntry", "INDIVIDUAL"],
+  ["tabPayment", "INDIVIDUAL"],
   ["shopExpense", "SHOP"],
   ["expenseShare", "SHOP"],
   ["fixedBill", "SHOP"],

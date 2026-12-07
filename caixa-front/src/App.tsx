@@ -35,6 +35,8 @@ const router = createBrowserRouter(
           HydrateFallback: LoadingScreen,
           children: [
             { path: "hoje", lazy: page(() => import("@/features/today/TodayPage"), "TodayPage") },
+            { path: "resumo", lazy: page(() => import("@/features/summary/SummaryPage"), "SummaryPage") },
+            { path: "pimenta", lazy: page(() => import("@/features/pimenta/PimentaPage"), "PimentaPage") },
             { path: "contas", lazy: page(() => import("@/features/bills/BillsPage"), "BillsPage") },
             { path: "relatorios", lazy: page(() => import("@/features/reports/ReportsPage"), "ReportsPage") },
             { path: "clientes", lazy: page(() => import("@/features/clients/ClientsPage"), "ClientsPage") },

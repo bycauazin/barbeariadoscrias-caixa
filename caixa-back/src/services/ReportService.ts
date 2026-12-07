@@ -1,5 +1,6 @@
 import AppointmentDao from "../daos/AppointmentDao.ts";
 import ExpenseShareDao from "../daos/ExpenseShareDao.ts";
+import TabPaymentDao from "../daos/TabPaymentDao.ts";
 import { CLIENT_GONE_DAYS, PAYMENT_METHODS, REPORT_MAX_DAYS } from "../shared/constants.ts";
 import { ValidationError } from "../shared/errors.ts";
 import type { MemberScope } from "../shared/scope.ts";
@@ -14,6 +15,7 @@ import {
   periodDays,
   presetPeriod,
   previousPeriod,
+  tabMoves,
   topClients,
   totalsOf,
   weekdayHourGrid,
@@ -55,13 +57,14 @@ class ReportService {
     const period = this.period(scope, query);
     const before = previousPeriod(period);
     const today = localDateTime(scope.timezone).date;
-    const [now, prev, myShareCents, prevShareCents, clients, services] = await Promise.all([
+    const [now, prev, myShareCents, prevShareCents, clients, services, received] = await Promise.all([
       this.appointments(scope, period),
       this.appointments(scope, before),
       ExpenseShareDao.mySharesBetween(scope, period.from, period.to),
       ExpenseShareDao.mySharesBetween(scope, before.from, before.to),
       ClientService.list(scope),
       ServiceService.list(scope),
+      TabPaymentDao.listBetween(scope, period.from, period.to),
     ]);
     const totals = totalsOf(now);
     const prevTotals = totalsOf(prev);
@@ -82,7 +85,8 @@ class ReportService {
         profit: prevProfitCents > 0 ? changePercent(profitCents, prevProfitCents) : null,
       },
       byService: byService(now).map((row) => ({ ...row, icon: icons.get(row.name) ?? null })),
-      byPayment: byPayment(now, PAYMENT_METHODS),
+      byPayment: byPayment(now, PAYMENT_METHODS, received),
+      fiado: tabMoves(now, received),
       byDay: byDay(now, period),
       weekdayHour: weekdayHourGrid(now),
       topClients: topClients(now, names),
@@ -95,8 +99,8 @@ class ReportService {
     const today = localDateTime(scope.timezone).date;
     const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
     const from = which === "today" ? today : which === "week" ? addDays(today, -weekday) : `${today.slice(0, 7)}-01`;
-    const rows = await this.appointments(scope, { from, to: today });
-    return { from, to: today, ...totalsOf(rows), byPayment: byPayment(rows, PAYMENT_METHODS) };
+    const [rows, received] = await Promise.all([this.appointments(scope, { from, to: today }), TabPaymentDao.listBetween(scope, from, today)]);
+    return { from, to: today, ...totalsOf(rows), byPayment: byPayment(rows, PAYMENT_METHODS, received), fiado: tabMoves(rows, received) };
   }
 }
 

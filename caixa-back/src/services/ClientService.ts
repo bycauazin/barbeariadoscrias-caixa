@@ -1,9 +1,13 @@
 import AppointmentDao from "../daos/AppointmentDao.ts";
 import ClientDao from "../daos/ClientDao.ts";
+import TabEntryDao from "../daos/TabEntryDao.ts";
+import TabPaymentDao from "../daos/TabPaymentDao.ts";
 import { withTransaction } from "../database/transaction.ts";
+import type { Tx } from "../database/types.ts";
+import { withoutHistory } from "../shared/history.ts";
 import { CLIENT_GONE_DAYS } from "../shared/constants.ts";
 import { AppError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.ts";
-import type { MemberScope } from "../shared/scope.ts";
+import type { MemberScope, Scope } from "../shared/scope.ts";
 import { localDateTime } from "../utils/appointmentUtils.ts";
 import { addDays, dbToCivilDate } from "../utils/dateUtils.ts";
 import { periodDays } from "../utils/reportUtils.ts";
@@ -61,7 +65,7 @@ class ClientService {
   /**
    * "Juntar clientes": the same person written two ways. Every visit of `id`
    * goes to `intoId` and `id` is deleted, in one action of the Histórico
-   * (Desfazer separates them again).
+   * (Desfazer separates them again). Their Livro da Pimenta goes along.
    */
   async merge(scope: MemberScope, id: string, intoId: string) {
     if (id === intoId) throw new ValidationError("Verifique os campos destacados.", { intoId: "Escolha outro cliente." });
@@ -69,9 +73,29 @@ class ClientService {
       const [from, into] = await Promise.all([ClientDao.find(scope, id, { tx }), ClientDao.find(scope, intoId, { tx })]);
       if (!from || !into) throw notFound();
       const { count } = await AppointmentDao.moveClient(scope, id, intoId, { tx });
+      await TabEntryDao.moveClient(scope, id, intoId, { tx });
+      await TabPaymentDao.moveClient(scope, id, intoId, { tx });
       await ClientDao.delete(scope, id, { tx });
       return { id: into.id, name: into.name, moved: count };
     });
+  }
+
+  /**
+   * The barber's client with this name, created when new (appointments and
+   * the Livro da Pimenta). Creating a client is not an action of its own in
+   * the Histórico: undoing the appointment keeps the name for the suggestions
+   * (it has no numbers by itself).
+   */
+  async idFor(scope: Scope, name: string, tx: Tx): Promise<string> {
+    const existing = await ClientDao.findByName(scope, name, { tx });
+    if (existing) return existing.id;
+    try {
+      return (await withoutHistory(() => ClientDao.create(scope, { name }, { tx }))).id;
+    } catch (error) {
+      const raced = isUniqueViolation(error) ? await ClientDao.findByName(scope, name, { tx }) : null;
+      if (raced) return raced.id;
+      throw error;
+    }
   }
 }
 

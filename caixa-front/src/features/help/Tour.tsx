@@ -14,14 +14,16 @@ type Step = { route?: string; target?: string; title: string; text: string };
 
 const STEPS: readonly Step[] = [
   { title: "Bem-vindo à Barbearia dos Crias", text: "Um passeio rápido pelas telas, menos de um minuto." },
-  { route: "/hoje", target: "nav", title: "Cinco telas e só", text: "Hoje, Contas, Relatórios, Clientes e Ajustes. O dia a dia acontece quase todo em Hoje." },
+  { route: "/hoje", target: "nav", title: "Cinco telas e só", text: "Hoje, Resumo, Contas, Relatórios e Clientes. O dia a dia acontece quase todo em Hoje." },
   { route: "/hoje", target: "launch", title: "Lançar atendimento", text: "Serviço, forma de pagamento e Salvar. Três toques. O nome do cliente é opcional." },
   { route: "/hoje", target: "closing", title: "O fechamento do dia", text: "Quanto entrou em Pix, dinheiro, débito e crédito, para conferir com a gaveta e a conta. O total fica logo acima." },
+  { route: "/resumo", target: "page", title: "Resumo", text: "Tudo num lugar só: seu dia, seu mês, o Livro da Pimenta e as contas da barbearia." },
+  { route: "/pimenta", target: "page", title: "Livro da Pimenta", text: "O caderninho do fiado. Pagou só uma parte? Toque em “Fiado” ao lançar e o resto vem para cá. Quando ele pagar, “Recebi”." },
   { route: "/hoje", target: "privacy", title: "Valores escondidos", text: "O olhinho esconde ou mostra os valores, para ninguém espiar por cima do ombro." },
   { route: "/contas", target: "page", title: "Contas da barbearia", text: "Aluguel, luz, produtos: o que é dos sócios. Cada um marca o que pagou e o app mostra quem deve quanto." },
   { route: "/relatorios", target: "page", title: "Relatórios", text: "Seu lucro, faturamento, horários mais cheios e clientes que sumiram. Só os seus números." },
   { route: "/clientes", target: "page", title: "Clientes", text: "Quem vem, quantas vezes e quem não aparece há mais de 30 dias." },
-  { route: "/configuracoes/servicos", target: "page", title: "Ajustes", text: "Serviços e preços, contas fixas, o sócio, o Telegram e o Histórico para desfazer." },
+  { route: "/configuracoes/servicos", target: "page", title: "Configurações", text: "No menu da sua conta (canto de cima): serviços e preços, contas fixas, o sócio, o Telegram e o Histórico para desfazer." },
   { target: "help", title: "Sempre por perto", text: "Este botão reabre o tour, o tutorial e os passos para instalar no celular. Bom trabalho!" },
 ];
 

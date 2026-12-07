@@ -11,7 +11,7 @@ import { prisma } from "../database/prisma.ts";
 class UserDataDao {
   async exportAll(userId: string) {
     const byDate = { where: { userId }, orderBy: { createdAt: "asc" as const } };
-    const [user, settings, memberships, history, auditLogs, clients, appointments] = await prisma.$transaction([
+    const [user, settings, memberships, history, auditLogs, clients, appointments, tabEntries, tabPayments] = await prisma.$transaction([
       prisma.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, name: true, role: true, createdAt: true, emailVerifiedAt: true, approvedAt: true, onboardingCompletedAt: true, twoFactorEnabledAt: true },
@@ -40,6 +40,7 @@ class UserDataDao {
           paymentMethod: true,
           splitMethod: true,
           splitCents: true,
+          owedCents: true,
           totalCents: true,
           note: true,
           client: { select: { name: true } },
@@ -47,8 +48,19 @@ class UserDataDao {
           createdAt: true,
         },
       }),
+      // Livro da Pimenta: debts written straight in the book and payments received.
+      prisma.tabEntry.findMany({
+        where: { userId },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+        select: { id: true, shopId: true, date: true, amountCents: true, note: true, client: { select: { name: true } }, createdAt: true },
+      }),
+      prisma.tabPayment.findMany({
+        where: { userId },
+        orderBy: [{ date: "asc" }, { time: "asc" }],
+        select: { id: true, shopId: true, date: true, time: true, method: true, amountCents: true, note: true, client: { select: { name: true } }, createdAt: true },
+      }),
     ]);
-    return { user, settings, memberships, history, auditLogs, clients, appointments };
+    return { user, settings, memberships, history, auditLogs, clients, appointments, tabEntries, tabPayments };
   }
 }
 

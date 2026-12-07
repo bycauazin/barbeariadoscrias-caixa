@@ -25,6 +25,7 @@ Camada de acesso a dados (Prisma). **Toda** leitura e escrita no banco passa por
 | `ShopExpenseDao`, `ExpenseShareDao` | despesas da barbearia e as partes de cada sócio (`mySharesBetween` sempre com o usuário do escopo) |
 | `FixedBillDao`, `FixedBillSkipDao`, `SettlementDao` | contas fixas, meses em que "não houve" a conta e acertos entre sócios |
 | `TelegramDao` | vínculo chat ↔ usuário e rascunhos do bot (sempre lidos com o id do dono) |
+| `TabEntryDao`, `TabPaymentDao` | Livro da Pimenta: fiado anotado direto e pagamentos recebidos (individuais; somas por cliente, recebidos do dia) |
 | `OnboardingDao` | contagens para "Primeiros passos" (existência, nunca conteúdo) |
 | `UserDataDao` | exportação LGPD (só dados do próprio usuário) |
 | `UserDao`, `SessionDao`, `LoginAttemptDao`, `AuditLogDao`, `AuthTokenDao`, `RecoveryCodeDao`, `RequestCounterDao` | autenticação e auditoria |

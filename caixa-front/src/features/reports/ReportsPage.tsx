@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/Field";
 import { HelpTip } from "@/components/ui/Help";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
+import { PepperIcon } from "@/features/pimenta/PepperIcon";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
@@ -343,9 +344,28 @@ function ChartsGrid({ data, times }: { data: Report; times: (n: number) => strin
   );
   const paymentCard = (
     <Card className="flex flex-1 flex-col">
-      <CardHeader icon={Wallet} title="Por forma de pagamento" description="Quanto entrou em cada forma. Ao lado do nome, quantas vezes os clientes pagaram assim." />
+      <CardHeader
+        icon={Wallet}
+        title="Por forma de pagamento"
+        description="Quanto entrou em cada forma (o fiado recebido entra no dia em que o cliente pagou). Ao lado do nome, quantas vezes os clientes pagaram assim."
+      />
       <div className="flex flex-1 flex-col px-4 py-4 sm:px-5">
         <BarList fill empty="Nenhum pagamento no período." rows={payments} />
+        {(data.fiado.owedCents > 0 || data.fiado.receivedCents > 0) && (
+          <Link to="/pimenta" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-rule pt-3 text-[13px] text-muted hover:text-ink">
+            <PepperIcon className="size-4 text-accent" aria-hidden />
+            {data.fiado.owedCents > 0 && (
+              <span>
+                Ficou no fiado: <strong className="num font-[620] text-neg">{formatBRL(data.fiado.owedCents)}</strong>
+              </span>
+            )}
+            {data.fiado.receivedCents > 0 && (
+              <span>
+                Recebido do fiado: <strong className="num font-[620] text-ink">{formatBRL(data.fiado.receivedCents)}</strong>
+              </span>
+            )}
+          </Link>
+        )}
       </div>
     </Card>
   );

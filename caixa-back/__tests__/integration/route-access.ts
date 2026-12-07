@@ -82,6 +82,13 @@ export const ROUTE_ACCESS = {
   "GET /appointments/:id": "individual",
   "PUT /appointments/:id": "individual",
   "DELETE /appointments/:id": "individual",
+  "GET /pimenta": "individual",
+  "GET /pimenta/clients/:id": "individual",
+  "POST /pimenta/entries": "individual",
+  "PATCH /pimenta/entries/:id": "individual",
+  "DELETE /pimenta/entries/:id": "individual",
+  "POST /pimenta/payments": "individual",
+  "DELETE /pimenta/payments/:id": "individual",
 
   "GET /shared": "shop",
   "GET /shared/balance": "shop",

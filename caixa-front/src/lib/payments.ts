@@ -13,8 +13,13 @@ export const PAYMENT_METHODS: readonly { key: PaymentMethod; label: string; icon
 
 export const paymentLabel = (key: string): string => PAYMENT_METHODS.find((m) => m.key === key)?.label ?? key;
 
-/** How an appointment was paid, short: "Pix", "Pix + Dinheiro" or "Cortesia". */
-export function appointmentPayment(a: { paymentMethod: string | null; split: { method: string } | null }): string {
-  if (!a.paymentMethod) return "Cortesia";
-  return a.split ? `${paymentLabel(a.paymentMethod)} + ${paymentLabel(a.split.method)}` : paymentLabel(a.paymentMethod);
+/**
+ * How an appointment was paid, short: "Pix", "Pix + Dinheiro", "Cortesia",
+ * "Fiado" (nothing paid) or "Pix + fiado" (part left in the Livro da Pimenta).
+ */
+export function appointmentPayment(a: { paymentMethod: string | null; split: { method: string } | null; courtesy?: boolean; owedCents?: number }): string {
+  const owed = (a.owedCents ?? 0) > 0;
+  if (!a.paymentMethod) return owed ? "Fiado" : "Cortesia";
+  const paid = a.split ? `${paymentLabel(a.paymentMethod)} + ${paymentLabel(a.split.method)}` : paymentLabel(a.paymentMethod);
+  return owed ? `${paid} + fiado` : paid;
 }

@@ -93,6 +93,8 @@ export const SERVICES_MAX = 60;
 export const SERVICE_NAME_MAX = 60;
 export const CLIENT_NAME_MAX = 60;
 export const APPOINTMENT_NOTE_MAX = 200;
+/** Note of a Livro da Pimenta entry or payment (CHECK in SQL). */
+export const TAB_NOTE_MAX = 200;
 /** "Mais usados primeiro" on the launch screen: the barber's own appointments in this window. */
 export const TOP_SERVICES_DAYS = 90;
 /** How far back an appointment can be launched or moved (forgot to launch last week). */

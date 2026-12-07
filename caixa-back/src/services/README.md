@@ -27,7 +27,8 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 | `ShopService` | barbearia e sócios: ver/editar, convite (HMAC, 7 dias, uso único), prévia, entrar com convite, criar a barbearia na aprovação, sair (saldo zero) |
 | `HistoryService` | Histórico com escopos INDIVIDUAL/SHOP: gravar (confere barbearia e dono de cada linha), listar, desfazer (só o autor) |
 | `ServiceService` | lista de serviços da barbearia (nível barbearia): criar, editar, reordenar, apagar ou desativar (se já usado), aplicar uma tabela de preços (script) |
-| `AppointmentService` | atendimentos (individual): dia com fechamento por forma de pagamento, lançar, editar e excluir (itens antes, para o Histórico), mais usados; cliente criado pelo nome fora do Histórico |
+| `AppointmentService` | atendimentos (individual): dia com fechamento por forma de pagamento (com o fiado recebido no dia), lançar (pago, dividido, cortesia ou com fiado), editar e excluir (itens antes, para o Histórico), mais usados |
+| `TabService` | Livro da Pimenta (individual): saldo por cliente, página do cliente, anotar fiado, "Recebi" (até o saldo), apagar; `assertNotOverpaid` impede saldo negativo |
 | `ClientService` | clientes do barbeiro com visitas, gasto, última visita e "sumido" (> 30 dias) |
 | `SharedBillsService` | Contas da barbearia (nível barbearia): despesas divididas em partes iguais (pagador = sessão), contas fixas do mês, acertos, saldo entre sócios, avisos no Telegram |
 | `ReportService` | relatórios individuais (período, comparação, por serviço/forma/dia, movimento, clientes, lucro) e os totais rápidos do bot |

@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
+import { PepperIcon } from "@/features/pimenta/PepperIcon";
 import { api } from "@/lib/api";
 import type { PublicUser } from "@/types/api";
 import { InstallSteps } from "./install-steps";
@@ -76,13 +77,25 @@ export function HelpPage() {
         <h2 className="label">No dia a dia (tela Hoje)</h2>
         <Card icon={Plus} title="Lançar atendimento">
           Toque no serviço, na <strong>forma de pagamento</strong> e em <strong>Salvar</strong>. Fez mais de um serviço? Toque em todos. O cliente, a hora e a observação
-          são opcionais. Pagou parte em Pix e parte em dinheiro? Use <strong>Dividir pagamento</strong>. Não cobrou? Marque <strong>Cortesia</strong>.
+          são opcionais. Pagou parte em Pix e parte em dinheiro? Use <strong>Dividir</strong>. Não cobrou? Marque <strong>Cortesia</strong>.
         </Card>
         <Card icon={Pencil} title="Errou? Toque no atendimento">
           Abre do jeito que foi lançado: mude e salve, ou exclua. Esqueceu de lançar ontem? Lance e mude a data em <strong>Hora, data ou observação</strong>. O total e o fechamento do dia acompanham.
         </Card>
         <Card icon={MessageCircle} title="Pelo Telegram">
-          Mande <strong>“degradê 45 pix”</strong> para o bot. Ele mostra o que entendeu e você toca em <strong>Salvar</strong>. Liga em Ajustes → Telegram.
+          Mande <strong>“degradê 45 pix”</strong> para o bot. Ele mostra o que entendeu e você toca em <strong>Salvar</strong>. Liga em Configurações → Telegram (menu da sua conta, no canto de cima).
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="label">Fiado (Livro da Pimenta)</h2>
+        <Card icon={PepperIcon} title="Pagou só uma parte, ou nada">
+          Ao lançar, toque em <strong>Fiado</strong> e diga quanto ele pagou agora (<strong>Nada</strong>, <strong>Metade</strong> ou o valor). Escreva o nome do
+          cliente: o resto vai para o <strong>Livro da Pimenta</strong>. Só entra no seu caixa o que ele pagou.
+        </Card>
+        <Card icon={HandCoins} title="Quando ele pagar">
+          Abra o Livro da Pimenta (em <strong>Resumo</strong> ou em Hoje), toque no cliente e em <strong>Recebi</strong>. O dinheiro entra no caixa do dia em que
+          ele pagou. Fiado antigo, de antes do app? <strong>Anotar fiado</strong>. Só você vê o seu livro.
         </Card>
       </section>
 
@@ -98,7 +111,7 @@ export function HelpPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="label">De vez em quando (Ajustes)</h2>
+        <h2 className="label">De vez em quando (Configurações, no menu da sua conta)</h2>
         <div className="sheet overflow-hidden">
           <ul className="divide-y divide-rule">
             {SETUP.map(([name, what, to]) => (

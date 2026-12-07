@@ -10,6 +10,7 @@ import services from "./services.ts";
 import sharedBills from "./sharedBills.ts";
 import telegram from "./telegram.ts";
 import shopData from "./shopData.ts";
+import tab from "./tab.ts";
 
 /** All /api/v1 routes. Each file only connects auth → Form → Controller. */
 const router = Router();
@@ -26,6 +27,7 @@ router.use(recordHistory);
 router.use(shopData);
 router.use(services);
 router.use(appointments);
+router.use(tab);
 router.use(sharedBills);
 
 export default router;

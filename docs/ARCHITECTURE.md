@@ -234,6 +234,29 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
 - **Clientes**: renomear (`PATCH /clients/:id`; nome já usado → 409 `NAME_TAKEN` com o id, e a tela oferece juntar) e
   juntar (`POST /clients/:id/merge`: as visitas passam para o outro cliente e este é apagado, numa ação do Histórico).
 
+### Livro da Pimenta: fiado (2026-12-07)
+
+O caderninho do barbeiro com quem ficou devendo (o nome vem do caderno com uma pimenta na capa). **Individual**: só
+o barbeiro que anotou vê o seu livro (escopo `shop_id` + `user_id`, como os atendimentos).
+
+- **Atendimento pago em parte ou não pago**: `appointments.owed_cents` é a parte que ficou devendo (0 = pagou tudo).
+  Pago na hora = total − fiado; a forma de pagamento (e a divisão, `split_cents` < pago) vale só para o pago. Nada pago
+  (cortesia ou fiado inteiro) = sem forma. Cortesia agora é "total 0" (`isCourtesy`), não "sem forma". Fiado exige
+  cliente. CHECKs: `0 ≤ owed ≤ total`, `owed > 0 ⇒ client_id`, `(total − owed = 0) ⇔ payment_method nulo`.
+- **Anotar fiado** (`tab_entries`): dívida escrita direto no livro, sem atendimento (fiado antigo, produto, empréstimo).
+- **Recebi** (`tab_payments`): o cliente pagou (parte d)o que deve, com forma, dia e hora. **O dinheiro entra no
+  fechamento do dia em que foi pago**, não no dia do corte (decisão do usuário): o fechamento do dia
+  (`dayClosing`) soma o pago na hora + o recebido do livro; `servicesCents` é o valor dos serviços, `owedCents` o que
+  ficou no fiado e `receivedCents` o que entrou do livro. Relatórios: o faturamento (`revenueCents`) continua sendo o
+  valor dos serviços; "por forma de pagamento" é o dinheiro que entrou (com o recebido); `fiado` traz os dois números.
+- **Saldo por cliente** = fiados dos atendimentos + anotações − recebidos (`utils/tabUtils.ts`), **nunca negativo**:
+  "Recebi" não passa do que ele deve, e editar/apagar um fiado de quem já pagou responde 409 (apague antes o
+  pagamento). Juntar clientes leva o livro junto. Tudo vai para o Histórico individual (Desfazer funciona).
+- Rotas `/pimenta` (quem deve), `/pimenta/clients/:id` (página do cliente), `/pimenta/entries[/:id]`,
+  `/pimenta/payments[/:id]`. Telas: `/pimenta` e o bloco no **Resumo** (`/resumo`: o dia, o mês, o livro e a posição
+  do barbeiro nas contas da barbearia). No menu de baixo, Resumo entrou e Configurações ficou no menu da conta.
+- Bot: mostra o fiado nas consultas e no fechamento; lançar fiado pelo bot ainda não existe.
+
 ## Bot do Telegram (etapa 3)
 
 - Cada usuário liga o próprio chat em Configurações → Telegram com um link de uso único (`AuthToken`

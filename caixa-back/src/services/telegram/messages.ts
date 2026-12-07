@@ -83,7 +83,20 @@ export function billSummary(d: { name: string; amountCents: number; month: strin
   return `🏠 Pagar a conta fixa <b>${esc(d.name)}</b> de ${d.month.slice(5, 7)}/${d.month.slice(0, 4)}\n💰 <b>${formatBRL(d.amountCents)}</b> pago por você${part}`;
 }
 
-type Totals = { revenueCents: number; count: number; byPayment: { method: PaymentMethod; revenueCents: number; count: number }[] };
+type Totals = {
+  revenueCents: number;
+  count: number;
+  byPayment: { method: PaymentMethod; revenueCents: number; count: number }[];
+  fiado?: { owedCents: number; fiadoCount: number; receivedCents: number };
+};
+
+/** Livro da Pimenta lines: fiado left and paid back in the period (nothing when there was none). */
+const fiadoLines = (t: Totals) => {
+  const lines: string[] = [];
+  if (t.fiado && t.fiado.owedCents > 0) lines.push(`   🌶️ Ficou no fiado: ${formatBRL(t.fiado.owedCents)} (${t.fiado.fiadoCount})`);
+  if (t.fiado && t.fiado.receivedCents > 0) lines.push(`   🌶️ Recebido do fiado: ${formatBRL(t.fiado.receivedCents)}`);
+  return lines.join("\n");
+};
 
 const paymentLines = (t: Totals) =>
   t.byPayment
@@ -96,17 +109,22 @@ export function earnings(label: string, t: Totals): string {
   const lines = [`📊 ${label}: <b>${formatBRL(t.revenueCents)}</b> em ${t.count} ${t.count === 1 ? "atendimento" : "atendimentos"}`];
   const pay = paymentLines(t);
   if (pay) lines.push(pay);
+  const fiado = fiadoLines(t);
+  if (fiado) lines.push(fiado);
   return lines.join("\n");
 }
 
+/** Money in today (paid at the time + received from the Livro da Pimenta), by method, to check against the drawer. */
 export function closing(t: Totals): string {
-  if (t.count === 0) return `🧮 Fechamento de hoje: nenhum atendimento.`;
-  return `🧮 <b>Fechamento de hoje</b>: ${formatBRL(t.revenueCents)} em ${t.count}\n${paymentLines(t)}\n\n<i>Confira com a gaveta (dinheiro) e com a conta (Pix e cartões).</i>`;
+  if (t.count === 0 && !t.fiado?.receivedCents) return `🧮 Fechamento de hoje: nenhum atendimento.`;
+  const moneyIn = t.byPayment.reduce((sum, p) => sum + p.revenueCents, 0);
+  const fiado = fiadoLines(t);
+  return `🧮 <b>Fechamento de hoje</b>: ${formatBRL(moneyIn)} entrou · ${t.count} ${t.count === 1 ? "atendimento" : "atendimentos"}\n${paymentLines(t)}${fiado ? `\n${fiado}` : ""}\n\n<i>Confira com a gaveta (dinheiro) e com a conta (Pix e cartões).</i>`;
 }
 
-export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod | null; splitMethod?: PaymentMethod | null; splitCents?: number | null; client: { name: string } | null }[]): string {
+export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod | null; splitMethod?: PaymentMethod | null; splitCents?: number | null; owedCents?: number | null; client: { name: string } | null }[]): string {
   if (rows.length === 0) return "Você ainda não lançou nenhum atendimento.";
-  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${r.paymentMethod ? `${formatBRL(r.totalCents)} · ${paymentText(r)}` : "cortesia"}${r.client ? ` · ${esc(r.client.name)}` : ""}`);
+  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${r.totalCents > 0 ? `${formatBRL(r.totalCents)} · ${paymentText(r)}` : "cortesia"}${r.client ? ` · ${esc(r.client.name)}` : ""}`);
   return `🕘 <b>Seus últimos atendimentos</b>\n${lines.join("\n")}`;
 }
 

@@ -1,16 +1,17 @@
 import type { Appointment, PaymentMethod } from "@prisma/client";
 import AppointmentDao, { type AppointmentWithDetails } from "../daos/AppointmentDao.ts";
 import AppointmentItemDao from "../daos/AppointmentItemDao.ts";
-import ClientDao from "../daos/ClientDao.ts";
 import ServiceDao from "../daos/ServiceDao.ts";
+import TabPaymentDao from "../daos/TabPaymentDao.ts";
 import { withTransaction } from "../database/transaction.ts";
 import type { Tx } from "../database/types.ts";
 import type { AppointmentInput } from "../forms/appointment/Save.ts";
 import { APPOINTMENT_MAX_DAYS_BACK, PAYMENT_METHODS, TOP_SERVICES_DAYS } from "../shared/constants.ts";
-import { AppError, NotFoundError, ValidationError, isUniqueViolation } from "../shared/errors.ts";
-import { withoutHistory } from "../shared/history.ts";
+import { AppError, NotFoundError, ValidationError } from "../shared/errors.ts";
 import type { MemberScope, Scope } from "../shared/scope.ts";
-import { appointmentTotal, dayClosing, localDateTime, paymentParts, splitError } from "../utils/appointmentUtils.ts";
+import ClientService from "./ClientService.ts";
+import TabService from "./TabService.ts";
+import { appointmentTotal, dayClosing, isCourtesy, localDateTime, paidCents, paymentParts, splitError } from "../utils/appointmentUtils.ts";
 import { addDays, civilDateToDb, dbToCivilDate } from "../utils/dateUtils.ts";
 
 const notFound = () => new NotFoundError("Atendimento não encontrado.");
@@ -27,8 +28,12 @@ const toDto = (a: AppointmentWithDetails) => ({
   time: a.time,
   paymentMethod: a.paymentMethod,
   split: a.splitMethod && a.splitCents ? { method: a.splitMethod, amountCents: a.splitCents } : null,
-  courtesy: a.paymentMethod === null,
-  /** Each part of the payment ([] for a cortesia). */
+  courtesy: isCourtesy(a),
+  /** Part left in the Livro da Pimenta (0 = paid in full). */
+  owedCents: a.owedCents,
+  /** Paid at the time (total − owed). */
+  paidCents: paidCents(a),
+  /** Each part of the payment at the time ([] for a cortesia or a fiado in full). */
   payments: paymentParts(a).map((p) => ({ method: p.method as PaymentMethod, amountCents: p.cents })),
   client: a.client ? { id: a.client.id, name: a.client.name } : null,
   note: a.note,
@@ -63,11 +68,21 @@ class AppointmentService {
     return localDateTime(scope.timezone).date;
   }
 
-  /** The day's list and its closing by payment method (the "Hoje" screen). */
+  /**
+   * The day's list and its closing by payment method (the "Hoje" screen).
+   * What clients paid back that day from the Livro da Pimenta comes in the
+   * closing and in `received` (the money enters on the day it was paid).
+   */
   async listDay(scope: MemberScope, date = this.today(scope)) {
-    const rows = await AppointmentDao.listDay(scope, date);
+    const [rows, received] = await Promise.all([AppointmentDao.listDay(scope, date), TabPaymentDao.listDay(scope, date)]);
     const appointments = rows.map(toDto);
-    return { date, today: this.today(scope), appointments, closing: dayClosing(rows, PAYMENT_METHODS) };
+    return {
+      date,
+      today: this.today(scope),
+      appointments,
+      received: received.map((r) => ({ id: r.id, time: r.time, method: r.method, amountCents: r.amountCents, note: r.note, client: { id: r.client.id, name: r.client.name } })),
+      closing: dayClosing(rows, PAYMENT_METHODS, received),
+    };
   }
 
   async get(scope: Scope, id: string): Promise<AppointmentDto> {
@@ -95,6 +110,8 @@ class AppointmentService {
       await AppointmentItemDao.deleteMany(scope, { appointmentId: id }, { tx });
       await AppointmentDao.update(scope, id, data, { tx });
       await AppointmentItemDao.createMany(scope, items.map((i) => ({ ...i, appointmentId: id })), { tx });
+      // Less fiado (or another client) must not leave the old client owing less than they already paid back.
+      if (current.owedCents > 0 && current.clientId) await TabService.assertNotOverpaid(scope, current.clientId, tx);
       return toDto(mustExist(await AppointmentDao.findWithDetails(scope, id, { tx })));
     });
   }
@@ -102,9 +119,11 @@ class AppointmentService {
   /** Items first, so the Histórico keeps them and "Desfazer" brings the whole appointment back. */
   async remove(scope: Scope, id: string): Promise<void> {
     await withTransaction(async (tx) => {
-      if (!(await AppointmentDao.find(scope, id, { tx }))) throw notFound();
+      const current = await AppointmentDao.find(scope, id, { tx });
+      if (!current) throw notFound();
       await AppointmentItemDao.deleteMany(scope, { appointmentId: id }, { tx });
       await AppointmentDao.delete(scope, id, { tx });
+      if (current.owedCents > 0 && current.clientId) await TabService.assertNotOverpaid(scope, current.clientId, tx);
     });
   }
 
@@ -132,6 +151,7 @@ class AppointmentService {
         a.paymentMethod === data.paymentMethod &&
         a.splitMethod === data.splitMethod &&
         a.splitCents === data.splitCents &&
+        a.owedCents === data.owedCents &&
         a.clientId === data.clientId &&
         key(a.items) === key(items),
     );
@@ -160,38 +180,27 @@ class AppointmentService {
       return { serviceId: service.id, name: service.name, priceCents: courtesy ? 0 : (item.priceCents ?? service.priceCents), position };
     });
     const totalCents = appointmentTotal(items);
-    const paymentMethod = courtesy ? null : (input.paymentMethod ?? null);
-    if (!courtesy && !paymentMethod) throw fieldError("paymentMethod", "Escolha a forma de pagamento.");
-    const split = courtesy ? null : (input.split ?? null);
-    const badSplit = paymentMethod ? splitError(totalCents, paymentMethod, split) : null;
+    const owedCents = courtesy ? 0 : (input.owedCents ?? current?.owedCents ?? 0);
+    if (owedCents > totalCents) throw fieldError("owedCents", "O fiado não pode passar do total.");
+    const paidNowCents = totalCents - owedCents;
+    // Nothing paid now (cortesia or fiado in full): no method. Otherwise the method of what was paid.
+    const paymentMethod = paidNowCents === 0 ? null : (input.paymentMethod ?? null);
+    if (paidNowCents > 0 && !paymentMethod) throw fieldError("paymentMethod", "Escolha a forma de pagamento.");
+    const split = paymentMethod ? (input.split ?? null) : null;
+    const badSplit = paymentMethod ? splitError(paidNowCents, paymentMethod, split, owedCents > 0) : null;
     if (badSplit) throw fieldError("split", badSplit);
 
     let clientId = current?.clientId ?? null;
-    if (input.clientName !== undefined) clientId = input.clientName ? await this.clientIdFor(scope, input.clientName, tx) : null;
+    if (input.clientName !== undefined) clientId = input.clientName ? await ClientService.idFor(scope, input.clientName, tx) : null;
+    if (owedCents > 0 && !clientId) throw fieldError("clientName", "Quem ficou devendo? Escreva o nome do cliente.");
     const note = input.note !== undefined ? input.note : (current?.note ?? null);
 
     return {
-      data: { date: civilDateToDb(date), time, paymentMethod, splitMethod: split?.method ?? null, splitCents: split?.amountCents ?? null, clientId, note, totalCents },
+      data: { date: civilDateToDb(date), time, paymentMethod, splitMethod: split?.method ?? null, splitCents: split?.amountCents ?? null, owedCents, clientId, note, totalCents },
       items,
     };
   }
 
-  /**
-   * The barber's client with this name, created when new. Creating a client is
-   * not an action of its own in the Histórico: undoing the appointment keeps
-   * the name for the suggestions (it has no numbers by itself).
-   */
-  async clientIdFor(scope: Scope, name: string, tx: Tx): Promise<string> {
-    const existing = await ClientDao.findByName(scope, name, { tx });
-    if (existing) return existing.id;
-    try {
-      return (await withoutHistory(() => ClientDao.create(scope, { name }, { tx }))).id;
-    } catch (error) {
-      const raced = isUniqueViolation(error) ? await ClientDao.findByName(scope, name, { tx }) : null;
-      if (raced) return raced.id;
-      throw error;
-    }
-  }
 }
 
 export default new AppointmentService();

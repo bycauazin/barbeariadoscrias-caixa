@@ -28,69 +28,125 @@ export function appointmentTotal(items: readonly { priceCents: number }[]): numb
   return sumCents(items.map((i) => i.priceCents));
 }
 
-/** How an appointment was paid: one method, a second part (split) or none (cortesia, total 0). */
-export type PaidAppointment = { paymentMethod: string | null; splitMethod?: string | null; splitCents?: number | null; totalCents: number };
+/**
+ * How an appointment was paid: one method, a second part (split), none
+ * (cortesia, total 0) — and `owedCents`, the part left in the "Livro da
+ * Pimenta" (fiado). What was paid at the time = total − owed.
+ */
+export type PaidAppointment = { paymentMethod: string | null; splitMethod?: string | null; splitCents?: number | null; owedCents?: number | null; totalCents: number };
+
+/** What was paid at the time of the appointment (total minus the fiado part). */
+export function paidCents(a: PaidAppointment): number {
+  return a.totalCents - (a.owedCents ?? 0);
+}
+
+/** A free cut (total 0). A fiado in full also has no method, but is not a cortesia. */
+export function isCourtesy(a: Pick<PaidAppointment, "totalCents">): boolean {
+  return a.totalCents === 0;
+}
 
 /**
- * The parts of an appointment's payment: [] for a cortesia, one part, or two
- * when it was split (the second part is `splitCents`, the rest is the main method).
+ * The parts of an appointment's payment at the time: [] for a cortesia or a
+ * fiado in full, one part, or two when it was split (the second part is
+ * `splitCents`, the rest of what was paid is the main method).
  */
 export function paymentParts(a: PaidAppointment): { method: string; cents: number }[] {
   if (!a.paymentMethod) return [];
-  if (!a.splitMethod || !a.splitCents) return [{ method: a.paymentMethod, cents: a.totalCents }];
+  const paid = paidCents(a);
+  if (!a.splitMethod || !a.splitCents) return [{ method: a.paymentMethod, cents: paid }];
   return [
-    { method: a.paymentMethod, cents: a.totalCents - a.splitCents },
+    { method: a.paymentMethod, cents: paid - a.splitCents },
     { method: a.splitMethod, cents: a.splitCents },
   ];
 }
 
 /**
- * Checks a split payment against the total. Returns the field error message,
- * or null when it is fine (or there is no split).
+ * Checks a split payment against what was paid at the time. Returns the
+ * field error message, or null when it is fine (or there is no split).
  */
-export function splitError(totalCents: number, paymentMethod: string, split: { method: string; amountCents: number } | null | undefined): string | null {
+export function splitError(paidNowCents: number, paymentMethod: string, split: { method: string; amountCents: number } | null | undefined, withFiado = false): string | null {
   if (!split) return null;
   if (split.method === paymentMethod) return "Escolha outra forma para a segunda parte.";
-  if (split.amountCents >= totalCents) return "A segunda parte precisa ser menor que o total.";
+  if (split.amountCents >= paidNowCents) return withFiado ? "A segunda parte precisa ser menor que o valor pago." : "A segunda parte precisa ser menor que o total.";
   return null;
 }
 
-/** "Pix", "Pix R$ 20,00 + Dinheiro R$ 15,00" or "Cortesia" (history, bot). */
+/**
+ * "Pix", "Pix R$ 20,00 + Dinheiro R$ 15,00", "Cortesia", "Fiado" or
+ * "Pix R$ 20,00 + fiado R$ 15,00" (history, bot).
+ */
 export function paymentText(a: PaidAppointment): string {
   const parts = paymentParts(a);
+  const owed = a.owedCents ?? 0;
   const label = (m: string) => PAYMENT_LABELS[m as keyof typeof PAYMENT_LABELS] ?? m;
-  if (parts.length === 0) return "Cortesia";
-  if (parts.length === 1) return label(parts[0]?.method ?? "");
-  return parts.map((p) => `${label(p.method)} ${formatBRL(p.cents)}`).join(" + ");
+  if (isCourtesy(a)) return "Cortesia";
+  if (parts.length === 0) return "Fiado";
+  const text = parts.length === 1 && owed === 0 ? label(parts[0]?.method ?? "") : parts.map((p) => `${label(p.method)} ${formatBRL(p.cents)}`).join(" + ");
+  return owed > 0 ? `${text} + fiado ${formatBRL(owed)}` : text;
 }
 
 export type PaymentSlot<M extends string> = { method: M; totalCents: number; count: number };
-export type DayClosing<M extends string> = { totalCents: number; count: number; courtesyCount: number; byPayment: PaymentSlot<M>[] };
+export type DayClosing<M extends string> = {
+  /** Money in on the day: paid at the time + received from the Livro da Pimenta. Matches the drawer and the bank. */
+  totalCents: number;
+  /** Value of the services done on the day (fiado included). */
+  servicesCents: number;
+  /** Left in the Livro da Pimenta by the day's appointments. */
+  owedCents: number;
+  /** Received on the day from the Livro da Pimenta ("Recebi"). */
+  receivedCents: number;
+  count: number;
+  courtesyCount: number;
+  fiadoCount: number;
+  receivedCount: number;
+  byPayment: PaymentSlot<M>[];
+};
+
+/** A "Recebi" from the Livro da Pimenta: money in, on its day, in its method. */
+export type ReceivedPayment = { method: string; amountCents: number };
 
 /**
- * "Fechamento do dia": total, number of appointments and the split by payment
- * method (every method listed, in `methods` order, zero when unused), to
- * check against the drawer and the bank account. A split payment counts each
- * part in its method (and the appointment in both counts); a cortesia counts
- * as an appointment, in `courtesyCount`, with no money.
+ * "Fechamento do dia": the money in by payment method (every method listed,
+ * in `methods` order, zero when unused), to check against the drawer and the
+ * bank account. A split payment counts each part in its method (and the
+ * appointment in both counts); a cortesia counts as an appointment, in
+ * `courtesyCount`, with no money. The fiado part of an appointment is not
+ * money in; what a client paid back that day (`received`) is.
  */
-export function dayClosing<M extends string>(appointments: readonly PaidAppointment[], methods: readonly M[]): DayClosing<M> {
+export function dayClosing<M extends string>(appointments: readonly PaidAppointment[], methods: readonly M[], received: readonly ReceivedPayment[] = []): DayClosing<M> {
   const byMethod = new Map<string, PaymentSlot<M>>(methods.map((m) => [m, { method: m, totalCents: 0, count: 0 }]));
+  const slotOf = (method: string) => {
+    const slot = byMethod.get(method);
+    if (!slot) throw new RangeError(`Unknown payment method: ${method}`);
+    return slot;
+  };
   let courtesyCount = 0;
+  let fiadoCount = 0;
   for (const a of appointments) {
-    const parts = paymentParts(a);
-    if (parts.length === 0) courtesyCount += 1;
-    for (const part of parts) {
-      const slot = byMethod.get(part.method);
-      if (!slot) throw new RangeError(`Unknown payment method: ${part.method}`);
+    if (isCourtesy(a)) courtesyCount += 1;
+    if ((a.owedCents ?? 0) > 0) fiadoCount += 1;
+    for (const part of paymentParts(a)) {
+      const slot = slotOf(part.method);
       slot.totalCents += part.cents;
       slot.count += 1;
     }
   }
+  for (const r of received) {
+    const slot = slotOf(r.method);
+    slot.totalCents += r.amountCents;
+    slot.count += 1;
+  }
+  const paidNow = sumCents(appointments.map(paidCents));
+  const receivedCents = sumCents(received.map((r) => r.amountCents));
   return {
-    totalCents: sumCents(appointments.map((a) => a.totalCents)),
+    totalCents: paidNow + receivedCents,
+    servicesCents: sumCents(appointments.map((a) => a.totalCents)),
+    owedCents: sumCents(appointments.map((a) => a.owedCents ?? 0)),
+    receivedCents,
     count: appointments.length,
     courtesyCount,
+    fiadoCount,
+    receivedCount: received.length,
     byPayment: [...byMethod.values()],
   };
 }

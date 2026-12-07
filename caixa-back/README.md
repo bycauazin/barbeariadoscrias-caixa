@@ -68,6 +68,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 | `/api/v1/shop`, `/api/v1/shop/invite`, `/api/v1/shop/join` | a barbearia do usuário logado (sem id na URL): ver e editar, gerar/cancelar convite; entrar com um convite |
 | `/api/v1/services` | lista de serviços da barbearia (todos os sócios): `GET`, `POST`, `PUT /order`, `PATCH /:id`, `DELETE /:id` (desativa se já foi usado) |
 | `/api/v1/appointments`, `/api/v1/clients` | atendimentos do próprio barbeiro: `GET ?date=` (dia + fechamento), `GET /top-services`, `POST`, `GET/PUT/DELETE /:id`; `GET /clients` |
+| `/api/v1/pimenta` | Livro da Pimenta (fiado) do próprio barbeiro: `GET` (quem deve), `GET /clients/:id`, `POST /entries` (anotar fiado), `PATCH/DELETE /entries/:id`, `POST /payments` ("Recebi"), `DELETE /payments/:id` |
 | `/api/v1/history` | Histórico: `?scope=me` (individual) ou `?scope=shop`; `POST /:id/undo` e `/:id/undo-from` (só o autor) |
 
 ## Scripts

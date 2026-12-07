@@ -35,7 +35,7 @@ class AppointmentDao extends IndividualDao<"appointment"> {
     return this.db(options).appointment.findMany({
       where: { ...memberFilter(scope), date: { gte: civilDateToDb(from), lte: civilDateToDb(to) } },
       orderBy: [{ date: "asc" }, { time: "asc" }],
-      select: { date: true, time: true, paymentMethod: true, splitMethod: true, splitCents: true, totalCents: true, clientId: true, items: { select: { serviceId: true, name: true, priceCents: true } } },
+      select: { date: true, time: true, paymentMethod: true, splitMethod: true, splitCents: true, owedCents: true, totalCents: true, clientId: true, items: { select: { serviceId: true, name: true, priceCents: true } } },
     });
   }
 
@@ -59,6 +59,25 @@ class AppointmentDao extends IndividualDao<"appointment"> {
   /** Moves every appointment of one client to another (juntar clientes). */
   moveClient(scope: Scope, fromClientId: string, toClientId: string, options: DaoOptions = {}) {
     return this.updateMany(scope, { clientId: fromClientId }, { clientId: toClientId }, options);
+  }
+
+  /** Livro da Pimenta: per client, the fiado left by appointments and the oldest one. */
+  owedByClient(scope: Scope, options: DaoOptions = {}) {
+    return this.db(options).appointment.groupBy({
+      by: ["clientId"],
+      where: { ...memberFilter(scope), owedCents: { gt: 0 } },
+      _sum: { owedCents: true },
+      _min: { date: true },
+    });
+  }
+
+  /** A client's appointments with fiado, oldest first (the client's page in the Livro da Pimenta). */
+  listOwedOfClient(scope: Scope, clientId: string, options: DaoOptions = {}): Promise<AppointmentWithDetails[]> {
+    return this.db(options).appointment.findMany({
+      where: { ...memberFilter(scope), clientId, owedCents: { gt: 0 } },
+      orderBy: [{ date: "asc" }, { time: "asc" }],
+      include: WITH_DETAILS,
+    });
   }
 
   /** Per client of the barber: visits, total spent and the last visit. */
