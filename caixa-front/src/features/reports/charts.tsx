@@ -118,15 +118,18 @@ export function DailyBars({ days }: { days: readonly { date: string; revenueCent
 export function BarList({
   rows,
   empty,
+  fill = false,
 }: {
   rows: readonly { key: string; label: string; valueCents: number; detail: string; icon?: LucideIcon }[];
   empty: string;
+  /** Spread the rows over the card's height (when it stands beside a taller card). */
+  fill?: boolean;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.valueCents));
   const total = rows.reduce((s, r) => s + r.valueCents, 0);
   if (rows.length === 0 || total === 0) return <p className="py-2 text-[14px] text-muted">{empty}</p>;
   return (
-    <ul className="flex flex-col gap-3.5">
+    <ul className={cn("flex flex-col gap-3.5", fill && rows.length > 1 && "flex-1 justify-between")}>
       {rows.map((r, i) => {
         const Icon = r.icon;
         const share = Math.round((r.valueCents / total) * 100);

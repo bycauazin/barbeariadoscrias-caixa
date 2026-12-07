@@ -140,6 +140,9 @@ export function ReportsPage() {
   const daysIn = data ? Math.round((civil(data.period.to).getTime() - civil(data.period.from).getTime()) / 86_400_000) + 1 : 1;
   const against = preset === "today" ? "em relação a ontem" : daysIn === 1 ? "em relação ao dia anterior" : `em relação aos ${daysIn} dias anteriores`;
   const times = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
+  // Sumidos beside Melhores clientes only when the two lists are about the same size; a short one
+  // becomes a line below (no half-empty card).
+  const goneSide = !!data && data.goneClients.length >= 4 && data.goneClients.length >= data.topClients.length * 0.6;
 
   return (
     <div className="flex flex-col gap-5">
@@ -228,51 +231,21 @@ export function ReportsPage() {
                 </Card>
               )}
 
-              <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-                <Card>
-                  <CardHeader icon={Scissors} title="Por serviço" description="Quanto cada serviço rendeu. Ao lado do nome, quantas vezes você fez; a % é a parte dele no total." />
-                  <div className="px-4 py-4 sm:px-5">
-                    <BarList
-                      empty="Nenhum serviço no período."
-                      rows={data.byService.slice(0, 10).map((s) => ({ key: s.name, label: s.name, valueCents: s.revenueCents, detail: times(s.count), icon: serviceIcon(s.icon) }))}
-                    />
-                  </div>
-                </Card>
-                <div className="flex flex-col gap-4">
-                <Card>
-                  <CardHeader icon={Wallet} title="Por forma de pagamento" description="Quanto entrou em cada forma. Ao lado do nome, quantas vezes os clientes pagaram assim." />
-                  <div className="px-4 py-4 sm:px-5">
-                    <BarList
-                      empty="Nenhum pagamento no período."
-                      rows={data.byPayment
-                        .filter((p) => p.count > 0)
-                        .sort((a, b) => b.revenueCents - a.revenueCents)
-                        .map((p) => ({ key: p.method, label: paymentLabel(p.method), valueCents: p.revenueCents, detail: times(p.count), icon: paymentIcon(p.method) }))}
-                    />
-                  </div>
-                </Card>
-                <Card>
-                  <CardHeader icon={Clock} title="Movimento" description="Cada quadrado é um horário da semana. Quanto mais vermelho, mais atendimentos. Toque num quadrado para ver quantos." />
-                  <div className="px-4 py-4 sm:px-5">
-                    <WeekHourHeatmap grid={data.weekdayHour} />
-                  </div>
-                </Card>
-                </div>
-              </div>
+              <ChartsGrid data={data} times={times} />
             </>
           )}
 
-          <div className={cn("grid gap-4", data.goneClients.length > 0 && "lg:grid-cols-2 lg:items-start")}>
-            <Card>
+          <div className={cn("grid gap-4", goneSide && "lg:grid-cols-2")}>
+            <Card className="flex flex-col">
               <CardHeader icon={Trophy} title="Melhores clientes" description="Quem mais gastou com você no período. Só entra quem tem nome no lançamento." />
               {data.topClients.length === 0 ? (
                 <p className="flex items-center gap-2 px-5 py-4 text-[14px] text-muted">
                   <Users className="size-4 shrink-0" aria-hidden /> Nenhum cliente com nome no período. Ponha o nome ao lançar para ver aqui.
                 </p>
               ) : (
-                <ol className={cn("-mb-px grid", data.goneClients.length === 0 && "lg:grid-cols-2")}>
+                <ol className={cn("-mb-px flex-1", goneSide ? "flex flex-col" : "grid lg:grid-cols-2")}>
                   {data.topClients.map((c, i) => (
-                    <li key={c.id} className="flex items-center gap-3 border-b border-rule px-5 py-2.5 text-[14px]">
+                    <li key={c.id} className="flex flex-1 items-center gap-3 border-b border-rule px-5 py-2.5 text-[14px]">
                       <span className={cn("num flex w-5 justify-center text-[13px] font-[650]", i === 0 ? "text-accent-text" : "text-faint")}>
                         {i === 0 ? <Crown className="size-4" aria-label="1º" /> : `${i + 1}º`}
                       </span>
@@ -287,8 +260,8 @@ export function ReportsPage() {
                 </ol>
               )}
             </Card>
-            {data.goneClients.length > 0 && (
-            <Card>
+            {goneSide && (
+            <Card className="flex flex-col">
               <CardHeader
                 icon={UserRoundX}
                 title="Clientes sumidos"
@@ -299,9 +272,9 @@ export function ReportsPage() {
                   </Link>
                 }
               />
-                <ul className="divide-y divide-rule">
-                  {data.goneClients.slice(0, 8).map((c) => (
-                    <li key={c.id} className="flex items-center gap-3 px-5 py-2.5 text-[14px]">
+                <ul className="flex flex-1 flex-col divide-y divide-rule">
+                  {data.goneClients.slice(0, Math.max(4, data.topClients.length)).map((c) => (
+                    <li key={c.id} className="flex flex-1 items-center gap-3 px-5 py-2.5 text-[14px]">
                       <Avatar name={c.name} />
                       <span className="min-w-0 flex-1 truncate font-[560]">{c.name}</span>
                       <span className={cn("num rounded-full px-2 py-0.5 text-[12px] font-[600]", c.daysAway > 60 ? "bg-danger-soft text-danger" : "bg-neg-soft text-neg")}>há {c.daysAway} dias</span>
@@ -311,6 +284,25 @@ export function ReportsPage() {
             </Card>
             )}
           </div>
+          {!goneSide && data.goneClients.length > 0 && (
+            <div className="sheet flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-lg)] border px-4 py-3 text-[14px]">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-neg-soft text-neg" aria-hidden>
+                <UserRoundX className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-0.5 font-[600]">
+                  {data.goneClients.length === 1 ? "1 cliente sumido" : `${data.goneClients.length} clientes sumidos`}
+                  <HelpTip about="Clientes sumidos">Clientes que vinham e não voltam há mais de 30 dias. Bom para mandar uma mensagem chamando de volta.</HelpTip>
+                </span>
+                <span className="block text-[13px] text-muted">
+                  {data.goneClients.map((c) => `${c.name} (há ${c.daysAway} dias)`).join(" · ")}
+                </span>
+              </span>
+              <Link to="/clientes?filtro=sumidos" className="text-[13.5px] font-[560] text-accent-text underline-offset-4 hover:underline">
+                Ver todos
+              </Link>
+            </div>
+          )}
           {data.goneClients.length === 0 && (
             <p className="sheet flex items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-3 text-[14px]">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-pos-soft text-pos" aria-hidden>
@@ -325,6 +317,62 @@ export function ReportsPage() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Por serviço, Por forma de pagamento and Movimento, laid out by the data so no card leaves a hole:
+ * with many more services than payment forms, services on the left and the other two stacked on the
+ * right; otherwise services and payments side by side and Movimento below, full width. Cards in a
+ * row are the same height and their rows share the extra room.
+ */
+function ChartsGrid({ data, times }: { data: Report; times: (n: number) => string }) {
+  const services = data.byService.slice(0, 10).map((s) => ({ key: s.name, label: s.name, valueCents: s.revenueCents, detail: times(s.count), icon: serviceIcon(s.icon) }));
+  const payments = data.byPayment
+    .filter((p) => p.count > 0)
+    .sort((a, b) => b.revenueCents - a.revenueCents)
+    .map((p) => ({ key: p.method, label: paymentLabel(p.method), valueCents: p.revenueCents, detail: times(p.count), icon: paymentIcon(p.method) }));
+  const stacked = services.length >= payments.length + 3;
+  const serviceCard = (
+    <Card className="flex flex-col">
+      <CardHeader icon={Scissors} title="Por serviço" description="Quanto cada serviço rendeu. Ao lado do nome, quantas vezes você fez; a % é a parte dele no total." />
+      <div className="flex flex-1 flex-col px-4 py-4 sm:px-5">
+        <BarList fill empty="Nenhum serviço no período." rows={services} />
+      </div>
+    </Card>
+  );
+  const paymentCard = (
+    <Card className="flex flex-1 flex-col">
+      <CardHeader icon={Wallet} title="Por forma de pagamento" description="Quanto entrou em cada forma. Ao lado do nome, quantas vezes os clientes pagaram assim." />
+      <div className="flex flex-1 flex-col px-4 py-4 sm:px-5">
+        <BarList fill empty="Nenhum pagamento no período." rows={payments} />
+      </div>
+    </Card>
+  );
+  const movementCard = (
+    <Card>
+      <CardHeader icon={Clock} title="Movimento" description="Cada quadrado é um horário da semana. Quanto mais vermelho, mais atendimentos. Toque num quadrado para ver quantos." />
+      <div className="px-4 py-4 sm:px-5">
+        <WeekHourHeatmap grid={data.weekdayHour} />
+      </div>
+    </Card>
+  );
+  return stacked ? (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {serviceCard}
+      <div className="flex flex-col gap-4">
+        {paymentCard}
+        {movementCard}
+      </div>
+    </div>
+  ) : (
+    <>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {serviceCard}
+        {paymentCard}
+      </div>
+      {movementCard}
+    </>
   );
 }
 
