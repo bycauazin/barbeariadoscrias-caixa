@@ -36,7 +36,7 @@ test("admin's link de cadastro: someone opens their own shop through it, once", 
   await again.goto(url.replace(/^https?:\/\/[^/]+/, ""));
   await expect(again.getByText(/inválido, já foi usado ou expirou/)).toBeVisible();
 
-  // The admin sees it used (and never anyone's prices).
+  // The admin sees it used, by an account that has not confirmed the e-mail yet (so it can still be undone).
   await admin.reload();
-  await expect(admin.getByText("usado")).toBeVisible();
+  await expect(admin.getByText("e-mail não confirmado")).toBeVisible();
 });
