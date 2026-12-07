@@ -150,14 +150,14 @@ function textRight(heading: Element | null) {
  * Scrolling down, the pole flies to the second section and lands right beside the end of the Telegram
  * heading (#pole-dock gives the height and the room; the text gives the side): along an arc, leaning, and
  * shrinking. The flight keeps its own time (as the notebook on bycauazin.com.br): the scroll only says where
- * it should be, and it goes there on its own, smooth, whatever the scroll speed. It leaves when the dock comes
- * up past 80% of the screen and comes home when the dock goes back below 90% (the 10% gap keeps it from going
- * back and forth near the point). Parked, it is held to its place on the page (scrolls with the text).
+ * it should be, and it goes there on its own, smooth, whatever the scroll speed. It leaves when the middle of
+ * the pole (its slot in the hero) goes up past 30% of the screen, while it is still in sight, and comes home
+ * when it goes back below 40% (the gap keeps it from going back and forth near the point). Parked, it is held to its place on the page (scrolls with the text).
  * Read from the page on each frame, so it follows any layout. Off under reduced motion.
  */
-const FLY_AT = 0.8;
+const FLY_AT = 0.3;
 const FLY_GAP = 0.1;
-const FLY_SECONDS = 1.2;
+const FLY_SECONDS = 0.9;
 
 function usePoleDock(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -191,8 +191,8 @@ function usePoleDock(enabled: boolean) {
         stage.style.transform = "";
         return;
       }
-      const dockOnScreen = b.top + b.height / 2;
-      const target = dockOnScreen < vh * (FLY_AT + (flight.target === 1 ? FLY_GAP : 0)) ? 1 : 0;
+      const poleMid = a.top + a.height / 2; // the slot stays put; only the stage flies
+      const target = poleMid < vh * (FLY_AT + (flight.target === 1 ? FLY_GAP : 0)) ? 1 : 0;
       if (flight.pos < 0) flight.pos = flight.from = flight.target = target; // opened mid-page: no flight
       if (target !== flight.target) {
         flight.from = flight.pos;
