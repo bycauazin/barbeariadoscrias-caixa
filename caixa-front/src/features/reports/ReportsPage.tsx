@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/Field";
 import { HelpTip } from "@/components/ui/Help";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
-import { PepperIcon } from "@/features/pimenta/PepperIcon";
+import { PepperBookIcon } from "@/features/pimenta/PepperIcon";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
@@ -353,7 +353,7 @@ function ChartsGrid({ data, times }: { data: Report; times: (n: number) => strin
         <BarList fill empty="Nenhum pagamento no período." rows={payments} />
         {(data.fiado.owedCents > 0 || data.fiado.receivedCents > 0) && (
           <Link to="/pimenta" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-rule pt-3 text-[13px] text-muted hover:text-ink">
-            <PepperIcon className="size-4 text-accent" aria-hidden />
+            <PepperBookIcon className="size-4 text-accent" aria-hidden />
             {data.fiado.owedCents > 0 && (
               <span>
                 Ficou no fiado: <strong className="num font-[620] text-neg">{formatBRL(data.fiado.owedCents)}</strong>

@@ -8,8 +8,9 @@ livro de quem está logado. Regras e tabelas: [docs/ARCHITECTURE.md](../../../..
 - [PimentaSheets.tsx](PimentaSheets.tsx): `ClientSheet` (saldo, fiados e pagamentos, apagar anotação ou pagamento),
   `ReceiveSheet` ("Recebi": Tudo, Metade ou o valor, e a forma; entra no caixa de hoje) e `EntrySheet` (anotar fiado
   sem atendimento).
-- [PepperIcon.tsx](PepperIcon.tsx): a pimenta desenhada no grid do Lucide (`createLucideIcon`), usada também em Hoje,
-  na folha de lançar, no Resumo, nos Relatórios e na Ajuda.
+- [PepperIcon.tsx](PepperIcon.tsx): desenhados no grid do Lucide (`createLucideIcon`). `PepperBookIcon` (caderno com
+  a pimenta na capa) é o Livro: título, Resumo, Hoje, Relatórios, tela vazia. `PepperIcon` (só a pimenta) é a ação de
+  fiar: botão "Fiado" da folha de lançar, anotações dentro do livro e a Ajuda.
 
 Onde o fiado nasce: a folha de lançar ([../today/AppointmentSheet.tsx](../today/AppointmentSheet.tsx), botão "Fiado").
 Valores de dívida usam `text-neg`; a pimenta usa `text-accent` (é marca, não sinal de dívida). Teste no navegador:

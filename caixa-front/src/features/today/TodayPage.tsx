@@ -10,7 +10,7 @@ import { formatBRL } from "@/lib/money";
 import { PAYMENT_METHODS, appointmentPayment, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import type { Appointment, AppointmentDay, TabOverview } from "@/types/api";
-import { PepperIcon } from "@/features/pimenta/PepperIcon";
+import { PepperBookIcon } from "@/features/pimenta/PepperIcon";
 import { AppointmentSheet } from "./AppointmentSheet";
 import { Onboarding } from "./Onboarding";
 
@@ -121,7 +121,7 @@ export function TodayPage() {
       {pimenta.data && pimenta.data.totalCents > 0 && (
         <Link to="/pimenta" className="sheet flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk/60 sm:px-5">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden>
-            <PepperIcon className="size-5" />
+            <PepperBookIcon className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-[600]">Livro da Pimenta</span>

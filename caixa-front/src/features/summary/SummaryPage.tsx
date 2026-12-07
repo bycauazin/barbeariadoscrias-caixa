@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { ErrorState, Skeleton } from "@/components/ui/States";
-import { PepperIcon } from "@/features/pimenta/PepperIcon";
+import { PepperBookIcon } from "@/features/pimenta/PepperIcon";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
@@ -117,7 +117,7 @@ export function SummaryPage() {
         </Block>
 
         {/* Livro da Pimenta */}
-        <Block to="/pimenta" icon={PepperIcon} title="Livro da Pimenta" link="Abrir" tone="pepper">
+        <Block to="/pimenta" icon={PepperBookIcon} title="Livro da Pimenta" link="Abrir" tone="pepper">
           {pimenta.error ? (
             <ErrorState error={pimenta.error} onRetry={pimenta.reload} />
           ) : !pimenta.data ? (

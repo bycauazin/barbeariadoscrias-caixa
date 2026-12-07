@@ -9,7 +9,7 @@ import { NoShop } from "@/features/shop/NoShop";
 import { formatBRL } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
 import type { TabClientRow, TabOverview } from "@/types/api";
-import { PepperIcon } from "./PepperIcon";
+import { PepperBookIcon } from "./PepperIcon";
 import { ClientSheet, EntrySheet } from "./PimentaSheets";
 
 const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
@@ -46,7 +46,7 @@ export function PimentaPage() {
           <div className="min-w-0">
             <p className="label">Seu caderninho de fiado</p>
             <h1 className="display flex items-center gap-2 text-[30px] sm:text-[34px]">
-              <PepperIcon className="size-7 shrink-0 text-accent" aria-hidden /> Livro da Pimenta
+              <PepperBookIcon className="size-7 shrink-0 text-accent" aria-hidden /> Livro da Pimenta
               <HelpTip about="Livro da Pimenta">
                 Quem ficou te devendo. Ao lançar um atendimento, toque em “Fiado” se o cliente pagou só uma parte (ou nada): o resto vem para cá. Quando ele
                 pagar, toque nele e em “Recebi”: o dinheiro entra no seu caixa do dia em que ele pagou. Só você vê o seu livro.
@@ -77,7 +77,7 @@ export function PimentaPage() {
         <Skeleton className="h-48" />
       ) : data.clients.length === 0 ? (
         <EmptyState
-          icon={PepperIcon}
+          icon={PepperBookIcon}
           title="Ninguém te deve"
           description="Se um cliente pagar só uma parte (ou nada), toque em “Fiado” ao lançar o atendimento. Fiado antigo, do caderno, entra em “Anotar fiado”."
         />
