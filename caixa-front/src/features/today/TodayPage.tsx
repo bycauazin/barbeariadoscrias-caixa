@@ -120,8 +120,8 @@ export function TodayPage() {
       {/* Livro da Pimenta: only while someone owes */}
       {pimenta.data && pimenta.data.totalCents > 0 && (
         <Link to="/pimenta" className="sheet flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-sunk/60 sm:px-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden>
-            <PepperBookIcon className="size-5" />
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden>
+            <PepperBookIcon className="size-7" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-[600]">Livro da Pimenta</span>

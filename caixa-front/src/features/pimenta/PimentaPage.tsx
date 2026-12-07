@@ -46,7 +46,7 @@ export function PimentaPage() {
           <div className="min-w-0">
             <p className="label">Seu caderninho de fiado</p>
             <h1 className="display flex items-center gap-2 text-[30px] sm:text-[34px]">
-              <PepperBookIcon className="size-7 shrink-0 text-accent" aria-hidden /> Livro da Pimenta
+              <PepperBookIcon className="size-9 shrink-0 text-accent" aria-hidden /> Livro da Pimenta
               <HelpTip about="Livro da Pimenta">
                 Quem ficou te devendo. Ao lançar um atendimento, toque em “Fiado” se o cliente pagou só uma parte (ou nada): o resto vem para cá. Quando ele
                 pagar, toque nele e em “Recebi”: o dinheiro entra no seu caixa do dia em que ele pagou. Só você vê o seu livro.

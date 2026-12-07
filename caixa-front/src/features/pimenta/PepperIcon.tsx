@@ -16,12 +16,13 @@ export const PepperIcon = createLucideIcon("pepper", [
 
 /**
  * The "Livro da Pimenta" itself: a notebook with the pimenta on its cover
- * (Lucide's book outline + a smaller pepper). Used where the book is meant
+ * (Lucide's book outline + a big filled pepper). Used where the book is meant
  * (its title, the Resumo and Hoje blocks, the reports link); the bare
  * PepperIcon stays on the "Fiado" action and the lines inside the book.
  */
 export const PepperBookIcon = createLucideIcon("pepper-book", [
   ["path", { d: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20", key: "book" }],
-  ["path", { d: "M15.8 8.4c.5 2-.5 4.4-3.4 5.4-1 .3-2.1.4-3.1.2 1.8-1.2 2.9-3 3.6-5.6.5-.5 2.3-.6 2.9 0Z", key: "pepper" }],
-  ["path", { d: "M14.3 8c0-.9.4-1.7 1.3-2.1", key: "stem" }],
+  // a big, filled pepper: it has to read at 16 px, inside the book's outline
+  ["path", { d: "M16.15 7.44C16.82 10.14 15.47 13.38 11.56 14.73C10.21 15.13 8.72 15.27 7.37 15C9.8 13.38 11.29 10.95 12.23 7.44C12.91 6.77 15.34 6.63 16.15 7.44Z", fill: "currentColor", key: "pepper" }],
+  ["path", { d: "M14.12 6.9Q14.8 5.38 15.88 4.06", key: "stem" }],
 ]);

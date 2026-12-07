@@ -21,12 +21,12 @@ function Block({ to, icon: Icon, title, link, tone = "plain", className, childre
       <Link to={to} className="group flex min-h-14 items-center gap-2.5 border-b border-rule px-4 transition-colors hover:bg-sunk/60 sm:px-5">
         <span
           className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-full",
+            "grid size-10 shrink-0 place-items-center rounded-full",
             tone === "pepper" ? "bg-accent-soft text-accent" : tone === "shared" ? "bg-shared-soft text-shared-text" : "bg-sunk text-muted",
           )}
           aria-hidden
         >
-          <Icon className="size-4" />
+          <Icon className="size-[22px]" />
         </span>
         <span className="flex-1 text-[15px] font-[620]">{title}</span>
         <span className="flex items-center gap-1 text-[13px] font-[560] text-muted transition-colors group-hover:text-ink">
