@@ -554,7 +554,7 @@ html.sc-cursor .sc-pointer {
 /* ───────── left margin (computer): a hair clipper going down the page as you scroll (motion.tsx, SideClipper) ───────── */
 .side-cut {
   position: fixed;
-  top: 96px;
+  top: clamp(118px, 14vh, 132px);
   bottom: 40px;
   z-index: 15;
   width: 0;
@@ -573,47 +573,29 @@ html.sc-cursor .sc-pointer {
   top: 0;
   left: -1px;
   width: 2px;
-  height: calc(var(--p, 0) * 100%);
+  height: 100%;
   background: var(--accent);
+  transform: scaleY(var(--p, 0));
+  transform-origin: top;
+  transition: transform 150ms ease-out;
 }
-/* the comb's edge (bottom center of the drawing) sits on the line, where the page is; the clipper leans from there */
+/* The blade pivots across the seam while the cut line tracks its descent. */
 .side-cut-tool {
   position: absolute;
   top: calc(var(--p, 0) * 100%);
   left: 0;
-  width: 26px;
-  transform-origin: 50% 100%;
-  transform: translate(-50%, -100%) rotate(-22deg);
-}
-.side-cut[data-buzz="true"] .clipper {
-  animation: clipper-buzz 0.07s linear infinite;
-}
-@keyframes clipper-buzz {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-0.6px) rotate(-0.6deg); }
-  75% { transform: translateX(0.6px) rotate(0.6deg); }
+  width: 18px;
+  transform: translate(-50%, -100%);
+  transition: top 150ms ease-out;
 }
 .clipper {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
+  transform-origin: 50% 100%;
+  transform: translateX(var(--blade-sweep, 0px)) rotate(var(--clipper-angle, -7deg));
+  transition: transform 95ms ease-out;
   filter: drop-shadow(1px 3px 3px rgb(0 0 0 / 0.28));
-}
-.clipper-teeth {
-  fill: none;
-  stroke: #8c8982;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-.clipper-cord {
-  fill: none;
-  stroke: #232220;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-[data-theme="dark"] .clipper-cord {
-  stroke: #5a5753;
 }
 @keyframes fade-in {
   from { opacity: 0; }

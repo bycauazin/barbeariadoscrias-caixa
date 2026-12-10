@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import clipperImage from "./barber-clipper.webp";
 import { TIP, hasFinePointer, markIntroPlayed, prefersReducedMotion, setOpen } from "./cut";
 import { Scissors } from "./scissors";
 
@@ -312,50 +313,8 @@ export function CutHeading({ as: Tag = "h2", id, className, children, play }: { 
 const SIDE_ROOM = 64; // the margin left of the content needed for the line
 
 /**
- * A hair clipper, blade down: a graphite body with a waist and a sheen, a band with the pole's stripes, the
- * switch and the taper lever, a steel blade with its comb, and the cord curling up. The comb's edge is the
- * bottom center (20, 86): that point sits on the line, and the clipper leans from there (landing.css).
- */
-function Clipper() {
-  return (
-    <svg viewBox="0 -20 40 106" className="clipper" aria-hidden="true">
-      <defs>
-        <linearGradient id="clp-body" x1="0" x2="1">
-          <stop offset="0" stopColor="#4a4743" />
-          <stop offset="0.35" stopColor="#2a2826" />
-          <stop offset="1" stopColor="#151413" />
-        </linearGradient>
-        <linearGradient id="clp-steel" x1="0" x2="1">
-          <stop offset="0" stopColor="#f1efea" />
-          <stop offset="0.5" stopColor="#b9b6ae" />
-          <stop offset="1" stopColor="#8c8982" />
-        </linearGradient>
-        <pattern id="clp-pole" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
-          <rect width="8" height="8" fill="#fffdf9" />
-          <rect width="2" height="8" fill="#b3261e" />
-          <rect x="4" width="2" height="8" fill="#1f4e79" />
-        </pattern>
-      </defs>
-      <path className="clipper-cord" d="M20 4 C20 -4 27 -6 28 -12 C29 -17 25 -19 23 -20" />
-      <path
-        d="M12 11 C12 5 16 2 20 2 C24 2 28 5 28 11 L29 33 C29 40 27 44 27 50 C27 56 31 60 31 66 L31 75 L9 75 L9 66 C9 60 13 56 13 50 C13 44 11 40 11 33 Z"
-        fill="url(#clp-body)"
-        stroke="#0d0c0b"
-        strokeWidth="0.8"
-      />
-      <path d="M14.5 9 C14.5 6 16.5 4.5 18 4.2 L16.5 46 C15.5 42 14 38 14 33 Z" fill="#fff" opacity="0.16" />
-      <rect x="11.4" y="19" width="17.4" height="7" fill="url(#clp-pole)" stroke="#0d0c0b" strokeWidth="0.6" />
-      <rect x="17" y="31" width="6" height="10" rx="2" fill="url(#clp-steel)" stroke="#0d0c0b" strokeWidth="0.5" />
-      <path d="M29.5 57 L33.5 59 L33.5 64 L30.5 63" fill="url(#clp-steel)" stroke="#0d0c0b" strokeWidth="0.5" />
-      <rect x="7.5" y="74" width="25" height="6" rx="1.2" fill="url(#clp-steel)" stroke="#6f6c66" strokeWidth="0.6" />
-      <path className="clipper-teeth" d="M9 80 V86 M11.2 80 V86 M13.4 80 V86 M15.6 80 V86 M17.8 80 V86 M20 80 V86 M22.2 80 V86 M24.4 80 V86 M26.6 80 V86 M28.8 80 V86 M31 80 V86" />
-    </svg>
-  );
-}
-
-/**
  * A dotted line down the left margin; the clipper sits where you are in the page (top: start, bottom:
- * end), blade down, buzzing while the page scrolls, and the line above it is cut (red).
+ * end), sweeping the blade across the line as the page moves.
  * Only with a mouse and where the margin has room; never under reduced motion.
  */
 export function SideClipper({ show }: { show: boolean }) {
@@ -363,50 +322,58 @@ export function SideClipper({ show }: { show: boolean }) {
   const [x, setX] = useState<number | null>(null);
 
   useEffect(() => {
+    const pointer = window.matchMedia("(pointer: fine)");
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const fit = () => {
       const content = document.querySelector("#conteudo .landing-wrap");
       const left = content?.getBoundingClientRect().left ?? 0;
-      setX(hasFinePointer() && !prefersReducedMotion() && left >= SIDE_ROOM ? Math.round(left / 2) : null);
+      setX(pointer.matches && !motion.matches && left >= SIDE_ROOM ? Math.round(left / 2) : null);
     };
     fit();
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    pointer.addEventListener("change", fit);
+    motion.addEventListener("change", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      pointer.removeEventListener("change", fit);
+      motion.removeEventListener("change", fit);
+    };
   }, []);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || x === null) return undefined;
     let raf = 0;
-    let idle = 0;
     const place = () => {
       raf = 0;
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      el.style.setProperty("--p", String(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0));
+      const distance = Math.max(0, Math.min(window.scrollY, max));
+      const pass = distance / 28;
+      const sweep = Math.sin(pass);
+      el.style.setProperty("--p", String(max > 0 ? distance / max : 0));
+      el.style.setProperty("--blade-sweep", `${sweep * 3}px`);
+      el.style.setProperty("--clipper-angle", `${-7 + sweep * 9}deg`);
     };
-    const onScroll = () => {
+    const schedule = () => {
       if (!raf) raf = requestAnimationFrame(place);
-      el.dataset.buzz = "true";
-      window.clearTimeout(idle);
-      idle = window.setTimeout(() => (el.dataset.buzz = "false"), 160);
     };
     place();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(idle);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
     };
   }, [x, show]);
 
   if (x === null || !show) return null;
   return (
-    <div ref={ref} className="side-cut" style={{ left: x }} data-buzz="false" aria-hidden="true">
+    <div ref={ref} className="side-cut" style={{ left: x }} aria-hidden="true">
       <span className="side-cut-dots" />
       <span className="side-cut-slit" />
       <span className="side-cut-tool">
-        <Clipper />
+        <img className="clipper" src={clipperImage} alt="" draggable={false} />
       </span>
     </div>
   );

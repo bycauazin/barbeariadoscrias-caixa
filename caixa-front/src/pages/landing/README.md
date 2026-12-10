@@ -22,8 +22,8 @@ mais a tesoura entre as seções. Como a ideia nasceu e como cada uma foi feita:
   [vite.config.ts](../../../vite.config.ts)).
 - [motion.tsx](motion.tsx): `IntroCut` (E2, a cada carga do site, inclusive ao recarregar; voltar de outra tela do app não repete; um toque
   pula; abre sempre no topo), `CutRun` (a tesoura cruza a linha
-  no topo de uma seção e solta fios de cabelo; da 3ª seção em diante, porque na 2ª passa o poste), `ScissorsCursor` (C2), `CutHeading` (R3) e `SideClipper` (máquina de cortar cabelo na margem esquerda, inclinada,
-  com a faixa do poste). O corte vermelho termina no pino
+  no topo de uma seção e solta fios de cabelo; da 3ª seção em diante, porque na 2ª passa o poste), `ScissorsCursor` (C2), `CutHeading` (R3) e `SideClipper` (máquina sem fio na margem esquerda).
+  A [imagem WebP](barber-clipper.webp) tem fundo transparente e aparece com cerca de 57 px de altura. A lâmina oscila de um lado para o outro conforme a rolagem avança. O corte vermelho termina no pino
   da tesoura, não na ponta (`--back` em landing.css): com as lâminas abertas, a linha entre elas ainda está inteira.
 - [cut.ts](cut.ts): geometria da tesoura (`setOpen`, `TIP`), `shouldPlayIntro`/`markIntroPlayed` e `useCutNavigate` (T3: uma cópia
   da página partida ao meio por cima da próxima).
@@ -38,7 +38,7 @@ mais a tesoura entre as seções. Como a ideia nasceu e como cada uma foi feita:
 | Botões (B1) | Faixa do poste ao passar o mouse | Faixa do poste ao apertar |
 | Poste 3D | Inclina para o mouse; a rolagem acelera as listras | Arrastar o dedo gira (uma mãozinha "gire" avisa até o primeiro toque); a rolagem acelera as listras |
 | Poste ao rolar | Voa num arco, inclinado, encolhe e para colado no fim do título do Telegram (`#pole-dock` dá a altura; o fim do texto, medido na hora, dá o lado); `usePoleDock` em LandingPage. O voo tem tempo próprio (0,9 s, como o notebook do bycauazin.com.br): a rolagem só dispara (o meio do poste sobe além de 30% da tela, ainda à vista; volta quando desce de 40%) e ele vai sozinho, suave, seja qual for a velocidade da rolagem. Parado, rola junto com a página | igual |
-| Margem esquerda | Pontilhado com uma máquina de cortar cabelo descendo conforme a rolagem (`SideClipper`), vibrando enquanto a página anda | Não aparece |
+| Margem esquerda | A máquina sem fio desce acompanhando a rolagem, com a lâmina inclinando para os lados e a linha vermelha marcando o trecho cortado | Não aparece |
 | Barra de seções | À direita, onde cabe | Não aparece (a página usa a largura toda) |
 | Títulos (R3) | Todos, inclusive os que já estão na tela ao abrir | iguais |
 | Entrada, corte de página, tesoura entre seções, conversa do bot | iguais | iguais |
