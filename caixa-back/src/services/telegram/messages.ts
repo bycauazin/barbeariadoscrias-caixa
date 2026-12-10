@@ -29,13 +29,21 @@ export const unlinked = () => `🔌 Chat desconectado. Para ligar de novo, use <
 
 export const expired = () => `⌛ Esse rascunho expirou ou já foi usado. Mande de novo.`;
 
+export const somethingWrong = () => `Algo deu errado do meu lado 😕 Tente de novo daqui a pouco.`;
+
+/** A new client: how the barber will tell him apart ("o gordo", "da rua 15"), with the namesakes he already has. */
+export function askNote(name: string, namesakes: readonly string[]): string {
+  const known = namesakes.length > 0 ? `\nVocê já tem: ${namesakes.map((n) => `<b>${esc(n)}</b>`).join(", ")}.` : "";
+  return `🆕 Cliente novo: <b>${esc(name)}</b>.${known}\n✍️ Como lembrar dele? Mande, por exemplo: <i>da rua 10</i>, <i>irmão do Ian</i>, <i>o gordo</i>.`;
+}
+
 export const aiLimit = () => `Não entendi, e já usei a leitura inteligente muitas vezes nesta hora. Tente com as palavras do exemplo: <i>corte 35 pix</i>.`;
 
 function helpBody(): string {
   return [
     "<b>Lançar atendimento</b> (nada é salvo sem você tocar em Salvar):",
     "• <i>corte disfarçado 35 pix</i>",
-    "• <i>corte + barba 50 dinheiro João</i>",
+    "• <i>corte + barba 50 dinheiro Luan</i> — eu mostro seus Luan para você escolher",
     "• /novo — escolher tudo por botões",
     "",
     "<b>Seu caixa</b> (só os seus números):",
@@ -122,9 +130,9 @@ export function closing(t: Totals): string {
   return `🧮 <b>Fechamento de hoje</b>: ${formatBRL(moneyIn)} entrou · ${t.count} ${t.count === 1 ? "atendimento" : "atendimentos"}\n${paymentLines(t)}${fiado ? `\n${fiado}` : ""}\n\n<i>Confira com a gaveta (dinheiro) e com a conta (Pix e cartões).</i>`;
 }
 
-export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod | null; splitMethod?: PaymentMethod | null; splitCents?: number | null; owedCents?: number | null; client: { name: string } | null }[]): string {
+export function latest(rows: { date: string; time: string; items: { name: string }[]; totalCents: number; paymentMethod: PaymentMethod | null; splitMethod?: PaymentMethod | null; splitCents?: number | null; owedCents?: number | null; client: { name: string; note?: string | null } | null }[]): string {
   if (rows.length === 0) return "Você ainda não lançou nenhum atendimento.";
-  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${r.totalCents > 0 ? `${formatBRL(r.totalCents)} · ${paymentText(r)}` : "cortesia"}${r.client ? ` · ${esc(r.client.name)}` : ""}`);
+  const lines = rows.map((r) => `• ${brDay(r.date)} ${r.time} · ${esc(r.items.map((i) => i.name).join(" + "))} · ${r.totalCents > 0 ? `${formatBRL(r.totalCents)} · ${paymentText(r)}` : "cortesia"}${r.client ? ` · ${esc(r.client.note ? `${r.client.name} (${r.client.note})` : r.client.name)}` : ""}`);
   return `🕘 <b>Seus últimos atendimentos</b>\n${lines.join("\n")}`;
 }
 

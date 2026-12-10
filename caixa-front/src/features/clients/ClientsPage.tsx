@@ -15,7 +15,8 @@ import { formatDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
 import type { ClientList } from "@/types/api";
-import { clientCode, matchesClient } from "./client-identity";
+import { clientCode, formatPhone, matchesClient, namesakesOf } from "./client-identity";
+import { NamesakesNote, WhatsAppLink } from "./ClientPicker";
 
 type ClientRow = ClientList[number];
 
@@ -46,7 +47,7 @@ export function ClientsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Clientes"
-        description="Cadastre seus clientes com nome completo ou apelido. Cada um recebe um código para você identificar quem tem o mesmo nome. Só você vê esta lista."
+        description="Nome, como lembrar (da rua 10, irmão do Ian, o gordo) e WhatsApp. Só você vê esta lista."
         actions={<Button onClick={() => setEditing("new")}><Plus className="size-4" aria-hidden /> Novo cliente</Button>}
       />
 
@@ -68,7 +69,7 @@ export function ClientsPage() {
         </div>
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden />
-          <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou código" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input aria-label="Buscar cliente" placeholder="Nome, apelido, rua ou código" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <select
           aria-label="Ordenar"
@@ -93,12 +94,12 @@ export function ClientsPage() {
       ) : (
         <ul className="sheet divide-y divide-rule">
           {rows.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="flex items-center pr-1 sm:pr-2">
               <button
                 type="button"
                 onClick={() => setEditing(c)}
-                aria-label={`${c.name} ${clientCode(c.number)}: editar cadastro`}
-                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk/60 sm:px-5"
+                aria-label={`${c.name}${c.note ? ` (${c.note})` : ""} ${clientCode(c.number)}: editar cadastro`}
+                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk/60 sm:px-5"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sunk">
                   <UserRound className="size-4 text-muted" aria-hidden />
@@ -108,12 +109,14 @@ export function ClientsPage() {
                     <span className="truncate">{c.name}</span>
                     {c.gone && <Badge tone="warning">sumido há {c.daysAway} dias</Badge>}
                   </span>
+                  {c.note && <span className="block truncate text-[13px] text-fg">{c.note}</span>}
                   <span className="block text-[13px] text-muted">
                     {clientCode(c.number)} · {c.visits} {c.visits === 1 ? "visita" : "visitas"}{c.lastVisit && ` · última ${formatDate(c.lastVisit)}`}
                   </span>
                 </span>
                 <span className="num shrink-0 text-[16px] font-[620]">{formatBRL(c.totalCents)}</span>
               </button>
+              <WhatsAppLink client={c} />
             </li>
           ))}
         </ul>
@@ -121,7 +124,7 @@ export function ClientsPage() {
       {editing && (
         <ClientSheet
           client={editing === "new" ? null : editing}
-          others={editing === "new" ? [] : all.filter((c) => c.id !== editing.id)}
+          all={all}
           onClose={() => setEditing(null)}
           onSaved={() => {
             if (editing === "new") {
@@ -138,28 +141,30 @@ export function ClientsPage() {
 }
 
 /**
- * Fix a client's name, or join it into another client (the same person typed
- * two ways): the visits move and one name goes away. Both are in the
- * Histórico, so "Desfazer" puts things back.
+ * A client's card: name, "Como lembrar" and WhatsApp. Also joins it into
+ * another client (the same person typed two ways): the visits move and one
+ * name goes away. Everything is in the Histórico, so "Desfazer" puts it back.
  */
-function ClientSheet({ client, others, onClose, onSaved }: { client: ClientRow | null; others: ClientRow[]; onClose: () => void; onSaved: () => void }) {
+function ClientSheet({ client, all, onClose, onSaved }: { client: ClientRow | null; all: ClientRow[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const [name, setName] = useState(client?.name ?? "");
+  const [form, setForm] = useState({ name: client?.name ?? "", note: client?.note ?? "", phone: client?.phone ? formatPhone(client.phone) : "" });
   const [intoId, setIntoId] = useState("");
-  const [error, setError] = useState<string | undefined>();
+  const [errors, setErrors] = useState<{ name?: string; note?: string; phone?: string }>({});
   const [saving, setSaving] = useState(false);
+  const others = client ? all.filter((o) => o.id !== client.id) : all;
   const into = others.find((o) => o.id === intoId);
+  const namesakes = namesakesOf(others, form.name);
 
   async function run(action: () => Promise<unknown>, success: string) {
     setSaving(true);
-    setError(undefined);
+    setErrors({});
     try {
       await action();
       toast.success(success);
       onSaved();
     } catch (caught) {
       const failure = caught as Error & Partial<Pick<ApiError, "code" | "fields">>;
-      if (failure.fields?.name) setError(failure.fields.name);
+      if (failure.fields && (failure.fields.name || failure.fields.note || failure.fields.phone)) setErrors({ name: failure.fields.name, note: failure.fields.note, phone: failure.fields.phone });
       else toast.error(failure.message);
     } finally {
       setSaving(false);
@@ -168,11 +173,11 @@ function ClientSheet({ client, others, onClose, onSaved }: { client: ClientRow |
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const next = name.trim();
-    if (!next || saving) return;
-    if (client && next === client.name) return onClose();
-    if (client) void run(() => api(`/clients/${client.id}`, { method: "PATCH", body: { name: next } }), "Nome atualizado.");
-    else void run(() => api("/clients", { method: "POST", body: { name: next } }), "Cliente cadastrado.");
+    const body = { name: form.name.trim(), note: form.note.trim(), phone: form.phone.trim() };
+    if (!body.name || !body.note || saving) return;
+    if (client && body.name === client.name && body.note === (client.note ?? "") && body.phone === (client.phone ? formatPhone(client.phone) : "")) return onClose();
+    if (client) void run(() => api(`/clients/${client.id}`, { method: "PATCH", body }), "Cadastro atualizado.");
+    else void run(() => api("/clients", { method: "POST", body }), "Cliente cadastrado.");
   }
 
   return (
@@ -187,16 +192,26 @@ function ClientSheet({ client, others, onClose, onSaved }: { client: ClientRow |
           <Button variant="secondary" onClick={onClose}>
             Fechar
           </Button>
-          <Button type="submit" form="client-form" loading={saving} disabled={!name.trim()}>
-            {client ? "Salvar nome" : "Cadastrar cliente"}
+          <Button type="submit" form="client-form" loading={saving} disabled={!form.name.trim() || !form.note.trim()}>
+            {client ? "Salvar" : "Cadastrar cliente"}
           </Button>
         </>
       }
     >
       <form id="client-form" onSubmit={save} className="flex flex-col gap-4">
-        <Field label="Nome ou apelido" error={error}>
-          {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" placeholder="Ex.: João Silva ou João da 12" />}
+        <Field label="Nome ou apelido" error={errors.name}>
+          {(p) => <Input {...p} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} autoComplete="off" placeholder="Ex.: Luan" />}
         </Field>
+        <NamesakesNote namesakes={namesakes} />
+        <Field label="Como lembrar" error={errors.note}>
+          {(p) => <Input {...p} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={80} autoComplete="off" placeholder="Ex.: da rua 10, irmão do Ian, o gordo" />}
+        </Field>
+        <div className="flex items-end gap-1">
+          <Field label="WhatsApp" optional error={errors.phone} className="flex-1">
+            {(p) => <Input {...p} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" inputMode="tel" maxLength={30} autoComplete="off" placeholder="(21) 99999-8888" />}
+          </Field>
+          {client?.phone && <WhatsAppLink client={client} />}
+        </div>
       </form>
       {client && others.length > 0 && (
         <section aria-labelledby="merge-title" className="mt-5 flex flex-col gap-2 border-t border-rule pt-4">
@@ -213,7 +228,7 @@ function ClientSheet({ client, others, onClose, onSaved }: { client: ClientRow |
                     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
                     .map((o) => (
                       <option key={o.id} value={o.id}>
-                        {o.name} {clientCode(o.number)}
+                        {o.name}{o.note ? ` · ${o.note}` : ""} {clientCode(o.number)}
                       </option>
                     ))}
                 </Select>

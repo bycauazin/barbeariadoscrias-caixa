@@ -92,6 +92,8 @@ export const APPOINTMENT_MAX_ITEMS = 10;
 export const SERVICES_MAX = 60;
 export const SERVICE_NAME_MAX = 60;
 export const CLIENT_NAME_MAX = 60;
+/** "Como lembrar" of a client ("da rua 10", "irmão do Fulano"). */
+export const CLIENT_NOTE_MAX = 80;
 export const APPOINTMENT_NOTE_MAX = 200;
 /** Note of a Livro da Pimenta entry or payment (CHECK in SQL). */
 export const TAB_NOTE_MAX = 200;

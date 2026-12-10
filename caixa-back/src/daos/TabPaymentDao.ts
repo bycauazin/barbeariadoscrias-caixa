@@ -22,7 +22,7 @@ class TabPaymentDao extends IndividualDao<"tabPayment"> {
     return this.db(options).tabPayment.findMany({
       where: { ...memberFilter(scope), date: civilDateToDb(date) },
       orderBy: [{ time: "asc" }, { createdAt: "asc" }],
-      include: { client: { select: { id: true, name: true } } },
+      include: { client: { select: { id: true, name: true, note: true } } },
     });
   }
 

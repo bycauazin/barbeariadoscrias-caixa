@@ -8,7 +8,7 @@ import { MoneyInput } from "@/components/ui/MoneyInput";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { ClientPicker } from "@/features/clients/ClientPicker";
-import { clientCode, type ClientIdentity } from "@/features/clients/client-identity";
+import { clientCode, clientLabel, type ClientIdentity } from "@/features/clients/client-identity";
 import { api, type ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
@@ -64,7 +64,7 @@ export function ClientSheet({ clientId, onClose, onChanged }: { clientId: string
       focusField={false}
       title={
         <span className="flex items-center gap-2">
-          <UserRound className="size-5 text-muted" aria-hidden /> {data ? `${data.client.name} ${clientCode(data.client.number)}` : "Cliente"}
+          <UserRound className="size-5 text-muted" aria-hidden /> {data ? `${clientLabel(data.client)} ${clientCode(data.client.number)}` : "Cliente"}
         </span>
       }
       footer={
@@ -296,7 +296,7 @@ export function EntrySheet({ initialClient, onClose, onSaved }: { initialClient?
       open
       onClose={onClose}
       size="sm"
-      title={initialClient ? `Anotar para ${initialClient.name} ${clientCode(initialClient.number)}` : "Anotar fiado"}
+      title={initialClient ? `Anotar para ${clientLabel(initialClient)} ${clientCode(initialClient.number)}` : "Anotar fiado"}
       description="Para o que não veio de um atendimento: fiado antigo, um produto, dinheiro emprestado."
       footer={
         <Button type="submit" form="entry-form" size="lg" loading={saving} disabled={!ready} className="w-full justify-center">

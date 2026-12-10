@@ -18,7 +18,17 @@ class ClientDao extends IndividualDao<"client"> {
   }
 
   list(scope: Scope, options: DaoOptions = {}) {
-    return this.model(options).findMany({ orderBy: [{ name: "asc" }, { number: "asc" }], select: { id: true, name: true, number: true }, where: memberFilter(scope) });
+    return this.model(options).findMany({ orderBy: [{ name: "asc" }, { number: "asc" }], select: { id: true, name: true, number: true, note: true, phone: true }, where: memberFilter(scope) });
+  }
+
+  /** Every client of the barber with this name (any case): who a new namesake must be told apart from. */
+  namesakes(scope: Scope, name: string, options: DaoOptions = {}) {
+    return this.model(options).findMany({ where: { ...memberFilter(scope), name: { equals: name, mode: "insensitive" } }, select: { id: true, name: true, number: true, note: true } });
+  }
+
+  /** The barber's client with this WhatsApp, if any. */
+  findByPhone(scope: Scope, phone: string, options: DaoOptions = {}) {
+    return this.model(options).findFirst({ where: { ...memberFilter(scope), phone }, select: { id: true, name: true, number: true, note: true } });
   }
 }
 

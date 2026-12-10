@@ -12,6 +12,7 @@ Funções **puras** e reutilizáveis: mesma entrada → mesma saída, sem I/O, s
 | `splitUtils.ts` | divisão em partes iguais (centavo com quem pagou), saldo entre sócios, simplificação de dívidas |
 | `reportUtils.ts` | períodos e comparação, totais, por serviço/forma/dia, grade dia × hora, melhores e sumidos |
 | `keepAlive.ts` | mantém viva uma tarefa em segundo plano na função serverless |
+| `phoneUtils.ts` | WhatsApp do cliente: só dígitos, com o código do país (número com DDD ganha o 55) |
 
 ## 2. Contrato
 

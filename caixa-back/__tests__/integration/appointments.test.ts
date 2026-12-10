@@ -94,7 +94,7 @@ describe("atendimentos (individual)", () => {
     expect(day.closing.byPayment.find((p: { method: string }) => p.method === "CASH").totalCents).toBe(4500);
 
     const clients = (await a.agent.get("/api/v1/clients")).body.data;
-    expect(clients).toEqual([{ id: first.body.data.client.id, name: "João", number: first.body.data.client.number, visits: 2, totalCents: 11000, lastVisit: today(), daysAway: 0, gone: false }]);
+    expect(clients).toEqual([{ id: first.body.data.client.id, name: "João", number: first.body.data.client.number, note: null, phone: null, visits: 2, totalCents: 11000, lastVisit: today(), daysAway: 0, gone: false }]);
     const top = (await a.agent.get("/api/v1/appointments/top-services")).body.data;
     expect(top[0]).toEqual({ serviceId: corte.id, count: 2 });
   });
@@ -234,19 +234,20 @@ describe("atendimentos (individual)", () => {
 });
 
 describe("clientes: renomear e juntar", () => {
-  it("renames a client without changing their code, even if another has that name", async () => {
+  it("renames a client without changing their code; to another's name only with a different Como lembrar", async () => {
     const { a, send } = await setup();
-    const joao = (await send(a, "post", "/clients", { name: "Joao" })).body.data;
-    await send(a, "post", "/clients", { name: "João" });
-    expect((await send(a, "patch", `/clients/${joao.id}`, { name: "João" })).body.data).toEqual({ ...joao, name: "João" });
+    const joao = (await send(a, "post", "/clients", { name: "Joao", note: "da rua 10" })).body.data;
+    await send(a, "post", "/clients", { name: "João", note: "da rua 10" });
+    expect((await send(a, "patch", `/clients/${joao.id}`, { name: "João", note: "da rua 10" })).body.fields.note).toBe("Você já tem “João” (da rua 10). Escreva outro jeito de lembrar deste.");
+    expect((await send(a, "patch", `/clients/${joao.id}`, { name: "João", note: "da rua 12" })).body.data).toEqual({ ...joao, name: "João", note: "da rua 12" });
     expect((await a.agent.get("/api/v1/history?scope=me")).body.data[0].summary).toBe("Renomeou o cliente “Joao” para “João”");
   });
 
   it("registers namesakes with distinct codes and links appointments and debts by client id", async () => {
     const { a, b, send, service } = await setup();
     const corte = await service("Corte", 3000);
-    const first = await send(a, "post", "/clients", { name: "João Silva" });
-    const second = await send(a, "post", "/clients", { name: "João Silva" });
+    const first = await send(a, "post", "/clients", { name: "João Silva", note: "o alto" });
+    const second = await send(a, "post", "/clients", { name: "João Silva", note: "irmão do Ian" });
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
     const joao = first.body.data;
@@ -264,6 +265,40 @@ describe("clientes: renomear e juntar", () => {
     const fiado = await send(a, "post", "/pimenta/entries", { clientId: other.id, amountCents: 1000 });
     expect(fiado.body.data).toMatchObject({ client: other, balanceCents: 1000 });
     expect((await a.agent.get(`/api/v1/pimenta/clients/${joao.id}`)).body.data.balanceCents).toBe(0);
+  });
+
+  it("Como lembrar is required and tells namesakes apart; WhatsApp with the country code, one client per number", async () => {
+    const { a, b, send } = await setup();
+    expect((await send(a, "post", "/clients", { name: "Luan" })).body.fields.note).toBe("Diga como lembrar dele (ex.: da rua 10, irmão do Ian, o gordo).");
+    expect((await send(a, "post", "/clients", { name: "Luan", note: "  " })).body.fields.note).toBe("Diga como lembrar dele (ex.: da rua 10, irmão do Ian, o gordo).");
+    const luan = await send(a, "post", "/clients", { name: "Luan", note: "o gordo", phone: "(21) 99999-8888" });
+    expect(luan.status).toBe(201);
+    expect(luan.body.data).toMatchObject({ name: "Luan", note: "o gordo", phone: "5521999998888" });
+
+    const da10 = await send(a, "post", "/clients", { name: "luan", note: "da rua 10" });
+    expect(da10.status).toBe(201);
+    expect((await send(a, "post", "/clients", { name: "Luan", note: "O  Gordo" })).body.fields.note).toBe("Você já tem “Luan” (o gordo), “luan” (da rua 10). Escreva outro jeito de lembrar deste.");
+    // The partner has their own clients: the same name, note and number are fine there.
+    expect((await send(b, "post", "/clients", { name: "Luan", note: "o gordo", phone: "21999998888" })).status).toBe(201);
+
+    expect((await send(a, "post", "/clients", { name: "Ian", note: "da esquina", phone: "+55 21 99999-8888" })).body.fields.phone).toBe("Esse WhatsApp já é de “Luan” (o gordo).");
+    expect((await send(a, "post", "/clients", { name: "Ian", note: "da esquina", phone: "99999-8888" })).body.fields.phone).toBe("Use o número com DDD, por exemplo (21) 99999-8888.");
+    expect((await send(a, "post", "/clients", { name: "Ian", note: "da esquina", phone: "021 3333-4444" })).body.data.phone).toBe("552133334444");
+
+    // Editing keeps the WhatsApp when it is left out; an empty one clears it.
+    const id = da10.body.data.id;
+    expect((await send(a, "patch", `/clients/${id}`, { name: "Luan", note: "da rua 10", phone: "21 98888-7777" })).body.data).toMatchObject({ name: "Luan", phone: "5521988887777" });
+    expect((await send(a, "patch", `/clients/${id}`, { name: "Luan", note: "da rua 10" })).body.data.phone).toBe("5521988887777");
+    expect((await send(a, "patch", `/clients/${id}`, { name: "Luan", note: "da rua 10", phone: "" })).body.data.phone).toBeNull();
+    expect((await a.agent.get("/api/v1/history?scope=me")).body.data[0].summary).toBe("Editou o cliente “Luan”");
+  });
+
+  it("joining keeps the WhatsApp of the one that goes away when the other has none", async () => {
+    const { a, send } = await setup();
+    const from = (await send(a, "post", "/clients", { name: "Ian", note: "da barbearia velha", phone: "21977776666" })).body.data;
+    const into = (await send(a, "post", "/clients", { name: "Ian Souza", note: "do centro" })).body.data;
+    await send(a, "post", `/clients/${from.id}/merge`, { intoId: into.id });
+    expect((await a.agent.get("/api/v1/clients")).body.data).toEqual([expect.objectContaining({ id: into.id, note: "do centro", phone: "5521977776666" })]);
   });
 
   it("joins two clients: the visits move, one goes away, and Desfazer separates them again", async () => {

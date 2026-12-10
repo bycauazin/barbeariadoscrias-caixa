@@ -329,6 +329,10 @@ model Client {
   shopId    String   @map("shop_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   name      String
+  /// "Como lembrar" (optional): "da rua 10", "irmão do Fulano".
+  note      String?
+  /// WhatsApp (optional): digits with the country code, e.g. "5521999998888".
+  phone     String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

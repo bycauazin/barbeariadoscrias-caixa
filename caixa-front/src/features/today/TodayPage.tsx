@@ -11,6 +11,7 @@ import { PAYMENT_METHODS, appointmentPayment, paymentLabel } from "@/lib/payment
 import { useApi } from "@/lib/use-api";
 import type { Appointment, AppointmentDay, TabOverview } from "@/types/api";
 import { PepperBookIcon } from "@/features/pimenta/PepperIcon";
+import { clientLabel } from "@/features/clients/client-identity";
 import { AppointmentSheet } from "./AppointmentSheet";
 import { Onboarding } from "./Onboarding";
 
@@ -174,7 +175,7 @@ export function TodayPage() {
                       {a.client && (
                         <>
                           <span aria-hidden>·</span>
-                          <UserRound className="size-3.5 shrink-0" aria-hidden /> {a.client.name}
+                          <UserRound className="size-3.5 shrink-0" aria-hidden /> {clientLabel(a.client)}
                         </>
                       )}
                     </span>
@@ -198,7 +199,7 @@ export function TodayPage() {
                     <span className="flex items-center gap-1.5 truncate text-[13px] text-muted">
                       {paymentLabel(r.method)}
                       <span aria-hidden>·</span>
-                      <UserRound className="size-3.5 shrink-0" aria-hidden /> {r.client.name}
+                      <UserRound className="size-3.5 shrink-0" aria-hidden /> {clientLabel(r.client)}
                     </span>
                   </span>
                   <span className="num shrink-0 text-[16px] font-[620]">+{formatBRL(r.amountCents)}</span>

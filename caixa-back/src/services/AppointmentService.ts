@@ -80,7 +80,7 @@ class AppointmentService {
       date,
       today: this.today(scope),
       appointments,
-      received: received.map((r) => ({ id: r.id, time: r.time, method: r.method, amountCents: r.amountCents, note: r.note, client: { id: r.client.id, name: r.client.name } })),
+      received: received.map((r) => ({ id: r.id, time: r.time, method: r.method, amountCents: r.amountCents, note: r.note, client: { id: r.client.id, name: r.client.name, note: r.client.note } })),
       closing: dayClosing(rows, PAYMENT_METHODS, received),
     };
   }

@@ -234,6 +234,12 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
   ou apelido pode se repetir. O PostgreSQL gera um número único, inclusive para os cadastros existentes na migração.
   Renomear (`PATCH /clients/:id`) mantém o código. Juntar (`POST /clients/:id/merge`) transfere atendimentos e fiados para
   o cadastro escolhido, numa ação do Histórico. Chamadas antigas com `clientName` continuam aceitas quando o nome é inequívoco.
+- **Distinguir clientes** (migração `client_contact`): cada cliente tem **Como lembrar** (`note`, obrigatório no
+  cadastro e na edição, até 80 letras: "da rua 10", "irmão do Ian", "o gordo"; os cadastrados antes podem estar sem) e **WhatsApp** (`phone`, só dígitos com o código do país, `utils/phoneUtils.ts`; número
+  com DDD ganha o 55, opcional). Regras no `ClientService`: dois clientes com o mesmo nome precisam de "Como lembrar"
+  diferentes, e um WhatsApp é de um cliente só (do mesmo barbeiro). O app mostra "Nome · como lembrar" em
+  toda parte, busca por nome, como lembrar, código ou final do WhatsApp, e o botão do WhatsApp abre `wa.me`. Juntar
+  clientes leva o WhatsApp e o "Como lembrar" quando o que fica não tem.
 
 ### Livro da Pimenta: fiado (2026-12-07)
 
@@ -279,6 +285,12 @@ o barbeiro que anotou vê o seu livro (escopo `shop_id` + `user_id`, como os ate
   (serviço fora da lista é descartado). Limite de 20 leituras por usuário por hora. Recusa do modelo ou falha =
   "não entendi". Nada é salvo sem "Salvar". Padrão do modelo: `claude-opus-5-5` com esforço baixo, trocável em
   `ANTHROPIC_MODEL`.
+- **Cliente no bot**: o nome digitado ("corte 30 pix luan") nunca escolhe sozinho. O bot lista os clientes do
+  barbeiro cujo nome ou "Como lembrar" tem as palavras digitadas ("Luan · o gordo", "Luan · da rua 15"; "luan gordo"
+  já filtra), com "➕ Outro Luan (novo)" e "Sem cliente"; "Salvar" só aparece depois da escolha. Nenhum com esse nome:
+  ele pede o "Como lembrar" do cliente novo (mostrando os que já existem e recusando um igual). O cliente novo é
+  cadastrado no "Salvar", numa ação do Histórico própria (como "Cadastrar cliente" no app), e o atendimento vai pelo id.
+  Se algo quebrar ao tratar uma mensagem, o chat recebe "Algo deu errado do meu lado" (como no bot do Cacau).
 - Consultas mostram só os números do próprio barbeiro (hoje, semana, mês, fechamento, últimos) e, das contas da
   barbearia, só o saldo que envolve ele. Relatórios e clientes: o bot manda o link da tela.
 - Desenvolvimento: `npm run telegram:poll` (sem endereço público). Produção: `npm run telegram:setup:prod -- https://…`

@@ -12,6 +12,9 @@ import { localDateTime } from "../utils/appointmentUtils.ts";
 import { addDays, dbToCivilDate } from "../utils/dateUtils.ts";
 import { periodDays } from "../utils/reportUtils.ts";
 
+/** What the client form sends, already checked (phone in digits with the country code; left out stays as it is). */
+type ClientInput = { name: string; note: string; phone?: string | null | undefined };
+
 /**
  * "Clientes" (individual): a barber's own registered clients, with
  * visits, total spent, last visit and the number assigned at registration.
@@ -30,6 +33,8 @@ class ClientService {
           id: c.id,
           name: c.name,
           number: c.number,
+          note: c.note,
+          phone: c.phone,
           visits: s?._count._all ?? 0,
           totalCents: s?._sum.totalCents ?? 0,
           lastVisit,
@@ -40,22 +45,43 @@ class ClientService {
       .sort((a, b) => (b.lastVisit ?? "").localeCompare(a.lastVisit ?? "") || a.name.localeCompare(b.name, "pt-BR"));
   }
 
-  async create(scope: MemberScope, name: string) {
+  async create(scope: MemberScope, input: ClientInput) {
     return withTransaction(async (tx) => {
-      await ClientDao.lockName(scope, name, tx);
-      const { id, number } = await ClientDao.create(scope, { name }, { tx });
-      return { id, name, number };
+      await ClientDao.lockName(scope, input.name, tx);
+      await this.assertTellsApart(scope, null, input, tx);
+      const { id, number, note, phone } = await ClientDao.create(scope, { name: input.name, note: input.note, phone: input.phone ?? null }, { tx });
+      return { id, name: input.name, number, note, phone };
     });
   }
 
-  async rename(scope: MemberScope, id: string, name: string) {
+  /** "Editar cliente": name, "Como lembrar" and WhatsApp (phone left out stays as it is). */
+  async update(scope: MemberScope, id: string, input: ClientInput) {
     return withTransaction(async (tx) => {
       const client = await ClientDao.find(scope, id, { tx });
       if (!client) throw notFound();
-      await ClientDao.lockName(scope, name, tx);
-      const row = await ClientDao.update(scope, id, { name }, { tx });
-      return { id: row.id, name: row.name, number: row.number };
+      const next = { name: input.name, note: input.note, phone: input.phone === undefined ? client.phone : input.phone };
+      await ClientDao.lockName(scope, next.name, tx);
+      await this.assertTellsApart(scope, id, next, tx);
+      const row = await ClientDao.update(scope, id, next, { tx });
+      return { id: row.id, name: row.name, number: row.number, note: row.note, phone: row.phone };
     });
+  }
+
+  /**
+   * Each client must be someone the barber can tell apart: two "Luan" need
+   * different "Como lembrar" ("da rua 10", "o gordo"), and a WhatsApp number
+   * belongs to one client only. Clients registered before "Como lembrar"
+   * existed may have none (`ClientService.idFor`, old app versions).
+   */
+  async assertTellsApart(scope: Scope, id: string | null, input: ClientInput, tx: Tx): Promise<void> {
+    const others = (await ClientDao.namesakes(scope, input.name, { tx })).filter((c) => c.id !== id);
+    if (others.some((c) => c.note && fold(c.note) === fold(input.note))) {
+      throw fieldError("note", `Você já tem ${others.map(describe).join(", ")}. Escreva outro jeito de lembrar deste.`);
+    }
+    if (input.phone) {
+      const owner = await ClientDao.findByPhone(scope, input.phone, { tx });
+      if (owner && owner.id !== id) throw fieldError("phone", `Esse WhatsApp já é de ${describe(owner)}.`);
+    }
   }
 
   /**
@@ -72,6 +98,9 @@ class ClientService {
       await TabEntryDao.moveClient(scope, id, intoId, { tx });
       await TabPaymentDao.moveClient(scope, id, intoId, { tx });
       await ClientDao.delete(scope, id, { tx });
+      // The WhatsApp and "Como lembrar" go along when the one kept has none.
+      const keep = { note: into.note ?? from.note, phone: into.phone ?? from.phone };
+      if (keep.note !== into.note || keep.phone !== into.phone) await ClientDao.update(scope, intoId, keep, { tx });
       return { id: into.id, name: into.name, moved: count };
     });
   }
@@ -99,5 +128,9 @@ class ClientService {
 }
 
 const notFound = () => new NotFoundError("Cliente não encontrado.");
+const fieldError = (field: string, message: string) => new ValidationError("Verifique os campos destacados.", { [field]: message });
+const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** "“Luan” (da rua 10)", "“Luan” #0012": how the barber recognizes a client in a message. */
+const describe = (c: { name: string; number: number; note: string | null }) => `“${c.name}” ${c.note ? `(${c.note})` : `#${String(c.number).padStart(4, "0")}`}`;
 
 export default new ClientService();

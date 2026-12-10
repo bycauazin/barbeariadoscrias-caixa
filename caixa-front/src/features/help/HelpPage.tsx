@@ -77,7 +77,7 @@ export function HelpPage() {
         <h2 className="label">No dia a dia (tela Hoje)</h2>
         <Card icon={Plus} title="Lançar atendimento">
           Toque no serviço, na <strong>forma de pagamento</strong> e em <strong>Salvar</strong>. Fez mais de um serviço? Toque em todos. O cliente, a hora e a observação
-          são opcionais. Pagou parte em Pix e parte em dinheiro? Use <strong>Dividir</strong>. Não cobrou? Marque <strong>Cortesia</strong>.
+          são opcionais. Cliente novo? Cadastre ali mesmo, com <strong>Como lembrar</strong> (da rua 10, irmão do Ian) e o WhatsApp, se tiver. Pagou parte em Pix e parte em dinheiro? Use <strong>Dividir</strong>. Não cobrou? Marque <strong>Cortesia</strong>.
         </Card>
         <Card icon={Pencil} title="Errou? Toque no atendimento">
           Abre do jeito que foi lançado: mude e salve, ou exclua. Esqueceu de lançar ontem? Lance e mude a data em <strong>Hora, data ou observação</strong>. O total e o fechamento do dia acompanham.

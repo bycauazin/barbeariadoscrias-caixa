@@ -95,7 +95,7 @@ class TabService {
       ...payments.map((p) => ({ kind: "payment" as const, id: p.id, date: dbToCivilDate(p.date), time: p.time, amountCents: p.amountCents, totalCents: null, description: "Pagou", note: p.note, method: p.method as PaymentMethod | null })),
     ].sort((x, y) => y.date.localeCompare(x.date) || (y.time ?? "").localeCompare(x.time ?? ""));
     return {
-      client: { id: client.id, name: client.name, number: client.number },
+      client: { id: client.id, name: client.name, number: client.number, note: client.note, phone: client.phone },
       balanceCents: b?.balanceCents ?? 0,
       chargedCents: b?.chargedCents ?? 0,
       paidCents: b?.paidCents ?? 0,

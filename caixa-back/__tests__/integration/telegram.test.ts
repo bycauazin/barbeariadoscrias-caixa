@@ -42,6 +42,14 @@ const lastButtons = (chatId: number): string[] => {
   const rows = (withButtons?.body.reply_markup as { inline_keyboard: { callback_data: string }[][] } | undefined)?.inline_keyboard ?? [];
   return rows.flat().map((b) => b.callback_data);
 };
+/** Data of the button (in the last message with buttons) whose text contains `text`. */
+const buttonWith = (chatId: number, text: string): string => {
+  const withButtons = sent.filter((s) => String(s.body.chat_id) === String(chatId) && s.body.reply_markup).at(-1);
+  const rows = (withButtons?.body.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] } | undefined)?.inline_keyboard ?? [];
+  const found = rows.flat().find((b) => b.text.includes(text));
+  if (!found) throw new Error(`No button with "${text}" in ${JSON.stringify(rows.flat().map((b) => b.text))}`);
+  return found.callback_data;
+};
 const button = (chatId: number, prefix: string): string => {
   const data = lastButtons(chatId).find((d) => d.startsWith(`${prefix}:`));
   if (!data) throw new Error(`No ${prefix} button in ${JSON.stringify(lastButtons(chatId))}`);
@@ -121,6 +129,9 @@ describe("lançar atendimento", () => {
     const { a, b } = await setup();
     await say(111, "corte disfarçado 35 pix João");
     expect(lastText(111)).toContain("Corte disfarçado");
+    expect(lastText(111)).toContain("Cliente novo: <b>João</b>"); // a new client: how to remember him?
+    await say(111, "da rua 10");
+    expect(lastText(111)).toContain("João · da rua 10 (novo)");
     expect(await prisma.appointment.count()).toBe(0); // nothing saved before "Salvar"
     const ok = button(111, "ok");
     await tap(111, ok);
@@ -129,8 +140,9 @@ describe("lançar atendimento", () => {
     expect(lastText(111)).toContain("expirou");
     const rows = await prisma.appointment.findMany({ include: { client: true } });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ userId: a.user.id, totalCents: 3500, paymentMethod: "PIX", client: { name: "João" } });
-    expect((await a.agent.get("/api/v1/history?scope=me")).body.data).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: a.user.id, totalCents: 3500, paymentMethod: "PIX", client: { name: "João", note: "da rua 10" } });
+    // Two actions, like in the app: the client registered, then the appointment.
+    expect((await a.agent.get("/api/v1/history?scope=me")).body.data.map((h: { summary: string }) => h.summary)).toEqual([expect.stringContaining("atendimento"), "Cadastrou o cliente “João”"]);
     expect((await b.agent.get("/api/v1/history?scope=me")).body.data).toHaveLength(0);
   });
 
@@ -161,9 +173,55 @@ describe("lançar atendimento", () => {
     await tap(111, button(111, "svc"));
     await tap(111, button(111, "pay"));
     await say(111, "Marcos");
-    expect(lastText(111)).toContain("Marcos");
+    expect(lastText(111)).toContain("Como lembrar dele?");
+    await say(111, "irmão do Ian");
+    expect(lastText(111)).toContain("Marcos · irmão do Ian (novo)");
     await tap(111, button(111, "ok"));
-    expect(await prisma.client.findFirst()).toMatchObject({ name: "Marcos" });
+    expect(await prisma.client.findFirst()).toMatchObject({ name: "Marcos", note: "irmão do Ian" });
+  });
+
+  it("Luan: the bot lists the barber's Luans with how to remember each; a new one needs a different Como lembrar", async () => {
+    const { a, b } = await setup();
+    const client = async (member: TestUser, name: string, note: string) => (await member.agent.post("/api/v1/clients").set("Origin", ORIGIN).send({ name, note })).body.data;
+    const gordo = await client(a, "Luan", "o gordo");
+    await client(a, "Luan", "da rua 15");
+    await client(a, "Ian", "da esquina");
+    await client(b, "Luan", "do Bruno"); // the partner's: never listed to Ana
+
+    // "luan": both of Ana's Luans, a new one, or no client. No "Salvar" until he picks.
+    await say(111, "corte 30 pix luan");
+    expect(lastText(111)).toContain("Qual <b>Luan</b>?");
+    expect(lastButtons(111).filter((d) => d.startsWith("cl:"))).toHaveLength(2);
+    expect(() => buttonWith(111, "do Bruno")).toThrow();
+    expect(lastButtons(111).some((d) => d.startsWith("ok:"))).toBe(false);
+    await tap(111, buttonWith(111, "Luan · o gordo"));
+    expect(lastText(111)).toContain("Luan · o gordo");
+    await tap(111, button(111, "ok"));
+    expect((await prisma.appointment.findFirst())?.clientId).toBe(gordo.id);
+
+    // "luan gordo": only the one whose Como lembrar says so.
+    await say(111, "corte 30 pix luan gordo");
+    expect(lastButtons(111).filter((d) => d.startsWith("cl:"))).toHaveLength(1);
+    await tap(111, button(111, "nc"));
+    expect(lastButtons(111).some((d) => d.startsWith("ok:"))).toBe(true);
+    await tap(111, button(111, "no"));
+
+    // Another Luan: the bot shows the ones he has and refuses the same Como lembrar.
+    await say(111, "corte 30 pix luan");
+    await tap(111, button(111, "cn"));
+    expect(lastText(111)).toContain("Você já tem: <b>Luan · o gordo</b>, <b>Luan · da rua 15</b>");
+    await say(111, "O Gordo");
+    expect(lastText(111)).toContain("Mande outro jeito de lembrar deste");
+    await say(111, "o narigudo");
+    expect(lastText(111)).toContain("Luan · o narigudo (novo)");
+    await tap(111, button(111, "ok"));
+    expect(await prisma.client.count({ where: { userId: a.user.id, name: "Luan" } })).toBe(3);
+    expect(await prisma.appointment.count()).toBe(2);
+
+    // Nobody called that yet: straight to "Como lembrar".
+    await say(111, "corte 30 pix Kauã");
+    expect(lastText(111)).toContain("Cliente novo: <b>Kauã</b>");
+    expect(lastButtons(111).some((d) => d.startsWith("cl:"))).toBe(false);
   });
 
   it("a partner's draft cannot be used from another chat", async () => {
@@ -248,6 +306,7 @@ describe("leitura inteligente", () => {
     await say(111, "mano acabei de passar a máquina no pedrão, trintão no pix");
     expect(seen[0]?.services).toEqual(["Corte", "Corte disfarçado", "Barba"]);
     expect(lastText(111)).toContain("leitura inteligente");
+    await tap(111, button(111, "nc")); // Pedro: no client this time
     await tap(111, button(111, "ok"));
     expect(await prisma.appointment.findFirst({ include: { items: true } })).toMatchObject({ totalCents: 3000, items: [{ name: "Corte" }] });
   });

@@ -19,7 +19,7 @@ npm test
 - [tests/partners.spec.ts](tests/partners.spec.ts): cada sócio no seu navegador. O atendimento da Ana não aparece
   para o Bruno (Hoje, Relatórios); a despesa da Ana aparece para o Bruno com a metade dele; a Carla, de outra
   barbearia, não vê nada.
-- [tests/pimenta.spec.ts](tests/pimenta.spec.ts): a Carla cadastra dois clientes com o mesmo nome, escolhe um pelo código e lança um corte pago pela metade. O "Recebi" entra no caixa do dia e o livro fica zerado.
+- [tests/pimenta.spec.ts](tests/pimenta.spec.ts): a Carla cadastra dois clientes com o mesmo nome (o segundo com "Como lembrar" e WhatsApp), acha o certo pela rua e lança um corte pago pela metade. O "Recebi" entra no caixa do dia e o livro fica zerado.
 - [tests/demo.spec.ts](tests/demo.spec.ts): a demonstração abre com relatórios, contas da barbearia e clientes.
 - [playwright.config.ts](playwright.config.ts): servidores e aparelho.
 

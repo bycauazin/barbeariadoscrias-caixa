@@ -129,7 +129,7 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
   },
 
   "POST /clients": async ({ a, b, c, d }) => {
-    const create = (member: TestUser) => member.agent.post("/api/v1/clients").set("Origin", ORIGIN).send({ name: "João da 12" });
+    const create = (member: TestUser) => member.agent.post("/api/v1/clients").set("Origin", ORIGIN).send({ name: "João", note: "da rua 12" });
     for (const member of [a, b, c]) expect((await create(member)).status).toBe(201);
     expect((await create(d)).status).toBe(403);
     for (const member of [a, b, c]) expect((await member.agent.get("/api/v1/clients")).body.data).toHaveLength(1);
@@ -138,8 +138,8 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
   "PATCH /clients/:id": async ({ a, b, c, d }) => {
     await appointmentOf(a);
     const client = await prisma.client.findFirstOrThrow({ where: { userId: a.user.id } });
-    for (const other of [b, c]) expect((await other.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido" })).status).toBe(404);
-    expect((await d.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido" })).status).toBe(403);
+    for (const other of [b, c]) expect((await other.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido", note: "x" })).status).toBe(404);
+    expect((await d.agent.patch(`/api/v1/clients/${client.id}`).set("Origin", ORIGIN).send({ name: "Invadido", note: "x" })).status).toBe(403);
     expect((await prisma.client.findUnique({ where: { id: client.id } }))?.name).toBe("João da Ana");
   },
 

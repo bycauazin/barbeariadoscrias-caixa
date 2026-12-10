@@ -28,7 +28,7 @@ class UserDataDao {
       }),
       prisma.auditLog.findMany({ ...byDate, select: { action: true, entityType: true, entityId: true, shopId: true, createdAt: true } }),
       // Individual tables: only rows whose user_id is this user.
-      prisma.client.findMany({ ...byDate, select: { id: true, shopId: true, name: true, number: true, createdAt: true } }),
+      prisma.client.findMany({ ...byDate, select: { id: true, shopId: true, name: true, number: true, note: true, phone: true, createdAt: true } }),
       prisma.appointment.findMany({
         where: { userId },
         orderBy: [{ date: "asc" }, { time: "asc" }],

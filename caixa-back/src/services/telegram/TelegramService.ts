@@ -14,6 +14,7 @@ import type { MemberScope } from "../../shared/scope.ts";
 import { dbToCivilDate } from "../../utils/dateUtils.ts";
 import { localDateTime } from "../../utils/appointmentUtils.ts";
 import AppointmentService from "../AppointmentService.ts";
+import ClientService from "../ClientService.ts";
 import HistoryService from "../HistoryService.ts";
 import logger from "../logger.ts";
 import ReportService from "../ReportService.ts";
@@ -31,11 +32,18 @@ type AppointmentDraft = {
   kind: "appointment";
   items: Item[];
   paymentMethod: PaymentMethod | null;
+  /** The client's name as typed ("Luan"), until the barber says which Luan it is. */
   clientName: string | null;
-  /** The bot is waiting for a typed total or client name. */
-  awaiting: "price" | "client" | null;
+  /** The registered client chosen from the list. */
+  client?: { id: string; label: string } | null;
+  /** A client to register on "Salvar" (name and "Como lembrar"). */
+  newClient?: { name: string; note: string } | null;
+  /** The bot is waiting for a typed total, client name or "Como lembrar". */
+  awaiting: "price" | "client" | "note" | null;
   /** Service ids behind the "svc" buttons (button data is limited to 64 bytes). */
   choices: string[];
+  /** Client ids behind the "cl" buttons (the Luans the name matches). */
+  clientChoices?: string[];
   viaAI: boolean;
   /** /novo: ask "cliente?" (with "Pular") once the payment is chosen. */
   askClient?: boolean;
@@ -49,6 +57,14 @@ type Member = { scope: MemberScope; userId: string; name: string };
 
 const PER_ROW = 2;
 const TOP_SERVICE_BUTTONS = 8;
+const CLIENT_BUTTONS = 8;
+
+const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+type ClientRow = { id: string; name: string; number: number; note: string | null };
+/** "Luan · o gordo" (or "Luan #0012" for a client registered before "Como lembrar"). */
+const clientLabel = (c: ClientRow) => (c.note ? `${c.name} · ${c.note}` : `${c.name} #${String(c.number).padStart(4, "0")}`);
+/** The typed name is still waiting for the barber to say which client it is. */
+const clientPending = (d: AppointmentDraft) => Boolean(d.clientName && !d.client && !d.newClient);
 
 const expiresAt = () => new Date(Date.now() + TELEGRAM_DRAFT_TTL_MINUTES * 60_000);
 const rows = (buttons: Buttons[number]): Buttons => {
@@ -119,6 +135,8 @@ class TelegramService {
       }
     } catch (error) {
       logger.error("Telegram update failed", { error });
+      const chatId = update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
+      if (chatId !== undefined) await telegramApi.sendMessage(chatId, msg.somethingWrong()).catch(() => undefined);
     }
   }
 
@@ -238,10 +256,11 @@ class TelegramService {
   // ── Appointment drafts ──
 
   async startAppointment(chat: Chat, member: Member, start: Pick<AppointmentDraft, "items" | "paymentMethod" | "clientName" | "viaAI" | "askClient">): Promise<void> {
-    const draft: AppointmentDraft = { kind: "appointment", ...start, awaiting: null, choices: [] };
+    let draft: AppointmentDraft = { kind: "appointment", ...start, clientName: null, awaiting: null, choices: [] };
+    if (start.clientName) draft = await this.withClientName(member.scope, draft, start.clientName);
     if (draft.items.length === 0) draft.choices = await this.topChoices(member.scope);
     const row = await TelegramDao.createDraft(member.userId, draft, expiresAt());
-    const view = this.renderAppointment(row.id, draft, await this.services(member.scope));
+    const view = await this.renderAppointmentFor(member.scope, row.id, draft, await this.services(member.scope));
     await telegramApi.sendMessage(chat.id, view.text, view.buttons);
   }
 
@@ -256,7 +275,45 @@ class TelegramService {
       .map((s) => s.id);
   }
 
-  renderAppointment(id: string, d: AppointmentDraft, services: readonly ServiceOption[]): { text: string; buttons: Buttons } {
+  /** The barber's clients (most recent visit first), with "Como lembrar". */
+  async clients(scope: MemberScope): Promise<ClientRow[]> {
+    return (await ClientService.list(scope)).map((c) => ({ id: c.id, name: c.name, number: c.number, note: c.note }));
+  }
+
+  /**
+   * The clients a typed name points to: every word in the name or "Como
+   * lembrar" ("luan gordo" → "Luan · o gordo"); when none, the first word
+   * alone ("Luan"). Most recent visit first.
+   */
+  matchClients(clients: readonly ClientRow[], typed: string): ClientRow[] {
+    const words = fold(typed).split(" ").filter(Boolean);
+    if (words.length === 0) return [];
+    const text = (c: ClientRow) => fold(`${c.name} ${c.note ?? ""}`);
+    const all = clients.filter((c) => words.every((w) => text(c).split(" ").some((t) => t.startsWith(w))));
+    if (all.length > 0 || words.length === 1) return all;
+    const first = words[0] ?? "";
+    return clients.filter((c) => fold(c.name).split(" ").some((t) => t.startsWith(first)));
+  }
+
+  /** A typed client name: the list of matching clients to choose from, or (none) a new client and its "Como lembrar". */
+  async withClientName(scope: MemberScope, draft: AppointmentDraft, name: string): Promise<AppointmentDraft> {
+    const matches = this.matchClients(await this.clients(scope), name).slice(0, CLIENT_BUTTONS);
+    return { ...draft, clientName: name.trim().slice(0, 60), client: null, newClient: null, clientChoices: matches.map((c) => c.id), awaiting: matches.length > 0 ? null : "note" };
+  }
+
+  /** The client line of the summary: chosen, new or none. */
+  clientLine(d: AppointmentDraft): string | null {
+    if (d.client) return d.client.label;
+    if (d.newClient) return `${d.newClient.name} · ${d.newClient.note} (novo)`;
+    return null;
+  }
+
+  async renderAppointmentFor(scope: MemberScope, id: string, d: AppointmentDraft, services: readonly ServiceOption[]): Promise<{ text: string; buttons: Buttons }> {
+    const clients = clientPending(d) ? await this.clients(scope) : [];
+    return this.renderAppointment(id, d, services, clients);
+  }
+
+  renderAppointment(id: string, d: AppointmentDraft, services: readonly ServiceOption[], clients: readonly ClientRow[] = []): { text: string; buttons: Buttons } {
     if (d.items.length === 0) {
       const byId = new Map(services.map((s) => [s.id, s]));
       const buttons = d.choices.flatMap((serviceId, i) => {
@@ -266,10 +323,33 @@ class TelegramService {
       if (buttons.length === 0) return { text: "A barbearia ainda não tem serviços. Cadastre a lista no app (Barbearia → Serviços).", buttons: [] };
       return { text: "✂️ Qual serviço?", buttons: [...rows(buttons), [{ text: "Cancelar", data: `no:${id}` }]] };
     }
-    const summary = msg.appointmentSummary(d);
+    const summary = msg.appointmentSummary({ ...d, clientName: this.clientLine(d) });
     const text = d.viaAI ? msg.viaAI(summary) : summary;
     if (d.awaiting === "price") return { text: `${text}\n\n💬 Mande o valor total (ex.: <i>40</i> ou <i>37,50</i>).`, buttons: [[{ text: "Voltar", data: `bk:${id}` }]] };
     if (d.awaiting === "client") return { text: `${text}\n\n👤 Cliente? Mande o nome ou toque em Pular.`, buttons: [[{ text: "Pular", data: `nc:${id}` }, { text: "Voltar", data: `bk:${id}` }]] };
+    if (clientPending(d)) {
+      const name = d.clientName ?? "";
+      const byId = new Map(clients.map((c) => [c.id, c]));
+      const listed = (d.clientChoices ?? []).flatMap((cid, i) => {
+        const c = byId.get(cid);
+        return c ? [{ client: c, i }] : [];
+      });
+      if (d.awaiting === "note" || listed.length === 0) {
+        const namesakes = clients.filter((c) => fold(c.name) === fold(name));
+        return {
+          text: `${text}\n\n${msg.askNote(name, namesakes.map(clientLabel))}`,
+          buttons: [[{ text: "Sem cliente", data: `nc:${id}` }, ...(listed.length > 0 ? [{ text: "Voltar", data: `bk:${id}` }] : [])]],
+        };
+      }
+      return {
+        text: `${text}\n\n👤 Qual <b>${msg.esc(name)}</b>?`,
+        buttons: [
+          ...listed.map(({ client, i }) => [{ text: clientLabel(client).slice(0, 60), data: `cl:${id}:${i}` }]),
+          [{ text: `➕ Outro ${name.split(" ")[0] ?? name} (novo)`.slice(0, 60), data: `cn:${id}` }],
+          [{ text: "Sem cliente", data: `nc:${id}` }],
+        ],
+      };
+    }
     if (!d.paymentMethod) {
       const pay = PAYMENT_METHODS.map((m) => ({ text: PAYMENT_LABELS[m], data: `pay:${id}:${m}` }));
       return { text: `${text}\n\nComo pagou?`, buttons: [...rows(pay), [{ text: "Cancelar", data: `no:${id}` }]] };
@@ -288,7 +368,7 @@ class TelegramService {
 
   editMenu(id: string, d: AppointmentDraft): { text: string; buttons: Buttons } {
     return {
-      text: `${msg.appointmentSummary(d)}\n\nO que mudar?`,
+      text: `${msg.appointmentSummary({ ...d, clientName: this.clientLine(d) })}\n\nO que mudar?`,
       buttons: [
         [
           { text: "Pagamento", data: `ep:${id}` },
@@ -318,13 +398,25 @@ class TelegramService {
         next.items = distribute(listed, amount);
         handled = true;
       }
-    } else if (parseMessage(text, services).type === "unknown" && text.length <= 60 && !text.startsWith("/")) {
-      next.clientName = text;
+    } else if (draft.awaiting === "client") {
+      if (parseMessage(text, services).type === "unknown" && text.length <= 60 && !text.startsWith("/")) {
+        Object.assign(next, await this.withClientName(member.scope, next, text));
+        handled = true;
+      }
+    } else if (looksLikeNote(text, services)) {
+      // "Como lembrar" of a new client: never the same as another client's with this name.
+      const name = draft.clientName ?? "";
+      const taken = (await this.clients(member.scope)).filter((c) => fold(c.name) === fold(name) && c.note && fold(c.note) === fold(text));
+      if (taken.length > 0) {
+        await telegramApi.sendMessage(chat.id, `Você já tem <b>${msg.esc(clientLabel(taken[0] as ClientRow))}</b>. Mande outro jeito de lembrar deste.`);
+        return true;
+      }
+      next.newClient = { name, note: text.slice(0, 80) };
       handled = true;
     }
     await TelegramDao.updateDraft(member.userId, row.id, next, expiresAt());
     if (!handled) return false;
-    const view = this.renderAppointment(row.id, next, services);
+    const view = await this.renderAppointmentFor(member.scope, row.id, next, services);
     await telegramApi.sendMessage(chat.id, view.text, view.buttons);
     return true;
   }
@@ -400,37 +492,52 @@ class TelegramService {
       if (draft.askClient && !draft.clientName) next.awaiting = "client";
       next.askClient = false;
     }
+    else if (action === "cl") {
+      const clientId = draft.clientChoices?.[Number(extra)];
+      const client = clientId ? (await this.clients(member.scope)).find((c) => c.id === clientId) : undefined;
+      if (!client) return void (await edit(msg.expired()));
+      next.client = { id: client.id, label: clientLabel(client) };
+      next.clientChoices = [];
+    } else if (action === "cn") next.awaiting = "note";
     else if (action === "ep") next.paymentMethod = null;
     else if (action === "ev") next.awaiting = "price";
     else if (action === "ec") next.awaiting = "client";
-    else if (action === "nc") next.clientName = null;
+    else if (action === "nc") Object.assign(next, { clientName: null, client: null, newClient: null, clientChoices: [] });
     else if (action === "es") {
       next.items = [];
       next.choices = await this.topChoices(member.scope);
     } else if (action === "ed") return void (await edit(this.editMenu(id, draft).text, this.editMenu(id, draft).buttons));
     else if (action !== "bk") return;
     if ((await TelegramDao.updateDraft(member.userId, id, next, expiresAt())) !== 1) return void (await edit(msg.expired()));
-    const view = this.renderAppointment(id, next, services);
+    const view = await this.renderAppointmentFor(member.scope, id, next, services);
     await edit(view.text, view.buttons);
   }
 
   summaryOf(draft: Draft): string {
-    if (draft.kind === "appointment") return msg.appointmentSummary(draft);
+    if (draft.kind === "appointment") return msg.appointmentSummary({ ...draft, clientName: this.clientLine(draft) });
     return this.savedSummary(draft);
   }
 
   /** "Salvar": the draft's delete decides who saves when the button is tapped twice. */
   async save(member: Member, id: string, draft: Draft, edit: (text: string, buttons?: Buttons) => Promise<unknown>): Promise<void> {
-    if (draft.kind === "appointment" && (draft.items.length === 0 || !draft.paymentMethod)) return;
+    if (draft.kind === "appointment" && (draft.items.length === 0 || !draft.paymentMethod || clientPending(draft))) return;
     if ((await TelegramDao.deleteDraft(member.userId, id)) !== 1) return;
     const { scope } = member;
     try {
+      // A new client is registered first, as its own action (like the app's "Cadastrar cliente").
+      let clientId = draft.kind === "appointment" ? (draft.client?.id ?? null) : null;
+      if (draft.kind === "appointment" && draft.newClient) {
+        const newClient = draft.newClient;
+        await this.withHistory(member, async () => {
+          clientId = (await ClientService.create(scope, newClient)).id;
+        });
+      }
       const historyId = await this.withHistory(member, async () => {
         if (draft.kind === "appointment") {
           await AppointmentService.create(scope, {
             items: draft.items.map((i) => ({ serviceId: i.serviceId, priceCents: i.priceCents })),
             paymentMethod: draft.paymentMethod as PaymentMethod,
-            clientName: draft.clientName ?? undefined,
+            ...(clientId ? { clientId } : {}),
             // The bot already asks before saving ("Salvar"); the "parece repetido" check is the app's.
             allowDuplicate: true,
           });
@@ -440,7 +547,7 @@ class TelegramService {
           await SharedBillsService.payBill(scope, draft.billId, { month: draft.month, amountCents: draft.amountCents });
         }
       });
-      const summary = draft.kind === "appointment" ? msg.appointmentSummary(draft) : this.savedSummary(draft);
+      const summary = draft.kind === "appointment" ? msg.appointmentSummary({ ...draft, clientName: this.clientLine(draft) }) : this.savedSummary(draft);
       await edit(msg.saved(summary), historyId ? [[{ text: "↩️ Desfazer", data: `u:${historyId}` }]] : undefined);
     } catch (error) {
       const reason = errorText(error);
@@ -472,6 +579,17 @@ class TelegramService {
       await telegramApi.answerCallback(callbackId, reason.slice(0, 190));
     }
   }
+}
+
+/**
+ * A message typed while the bot waits for "Como lembrar" ("o gordo", "da rua
+ * 15"): anything but a command, a question or a new appointment ("corte 30 pix").
+ */
+function looksLikeNote(text: string, services: readonly ServiceOption[]): boolean {
+  if (!text || text.length > 80 || text.startsWith("/")) return false;
+  const parsed = parseMessage(text, services);
+  if (parsed.type === "query" || parsed.type === "command" || parsed.type === "expense") return false;
+  return !(parsed.type === "appointment" && (parsed.amountCents !== null || parsed.paymentMethod !== null));
 }
 
 export default new TelegramService();

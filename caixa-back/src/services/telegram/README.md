@@ -4,7 +4,7 @@ Regras e motivos em [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md#bot-
 
 | Arquivo | O que faz |
 | --- | --- |
-| [TelegramService.ts](TelegramService.ts) | o bot: status/link/desligar (app), `handleUpdate` (webhook e polling), escopo a partir do chat, rascunhos com botões, salvar pelo Histórico, consultas, desfazer, "paguei…" |
+| [TelegramService.ts](TelegramService.ts) | o bot: status/link/desligar (app), `handleUpdate` (webhook e polling), escopo a partir do chat, rascunhos com botões, escolha do cliente ("Qual Luan?" com o Como lembrar de cada um, ou cliente novo com Como lembrar), salvar pelo Histórico, consultas, desfazer, "paguei…" |
 | [parser.ts](parser.ts) | regras puras: serviços da lista (apelidos, erros de digitação), valor, forma, cliente, consultas, comandos, despesas e contas fixas |
 | [ai.ts](ai.ts) | leitura com Claude para o que as regras não entendem (opcional; só mensagem + nomes dos serviços; resposta conferida; limite por hora). `setAiReader` nos testes |
 | [messages.ts](messages.ts) | textos do bot (HTML do Telegram, tudo escapado) |
