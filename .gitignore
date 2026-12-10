@@ -28,3 +28,7 @@ e2e/playwright-report/
 
 # database backups (personal data: never in git)
 backups/
+
+# notas locais dos agentes de IA (nunca no git)
+.agents/
+PROMPT.md

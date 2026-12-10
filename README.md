@@ -9,8 +9,7 @@ barbeariadoscrias-caixa/
 ├── caixa-front/   Interface — React + Vite + Tailwind, em TypeScript
 ├── api/           o Express do caixa-back como função da Vercel
 ├── e2e/           testes no navegador (Playwright)
-├── docs/          arquitetura, regras de negócio, segurança e backups
-└── PROMPT.md      escopo completo e etapas
+└── docs/          arquitetura, regras de negócio, segurança e backups
 ```
 
 - Regras, modelo de acesso e decisões: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -20,7 +19,6 @@ barbeariadoscrias-caixa/
 - Cadastro individual de clientes, com código automático e seleção em atendimentos e fiados: [tela Clientes](caixa-front/src/features/clients/README.md).
 - Os [relatórios individuais](caixa-front/src/features/reports/README.md) mostram nome e **Como lembrar** nos melhores clientes e nos clientes sumidos.
 - A demonstração inclui clientes fictícios com **Como lembrar**, inclusive homônimos. Veja os [dados da demonstração](caixa-back/src/services/README.md).
-- Memória compartilhada entre agentes: [.agents/](.agents/CONTEXT.md) (ver [AGENTS.md](AGENTS.md)).
 
 ## Publicar (Vercel + Neon)
 

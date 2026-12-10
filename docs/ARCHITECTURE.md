@@ -1,7 +1,6 @@
 # Barbearia dos Crias — Arquitetura e regras de negócio
 
-Documento vivo. Registra as decisões que valem para todas as etapas. O escopo completo e as etapas estão em
-[`../PROMPT.md`](../PROMPT.md); as decisões, uma por entrada, em [`../.agents/DECISIONS.md`](../.agents/DECISIONS.md).
+Documento vivo. Registra as decisões que valem para todas as etapas.
 
 ## Visão geral
 
