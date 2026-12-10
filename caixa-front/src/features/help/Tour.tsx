@@ -156,19 +156,26 @@ function TourOverlay({ index, onIndex, onClose }: { index: number; onIndex: (i: 
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!card) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const ch = card.offsetHeight;
-    const cw = card.offsetWidth;
-    if (!rect) return setCardPos({ top: (vh - ch) / 2, left: (vw - cw) / 2 });
-    if (vw < 640) {
-      const targetLow = rect.top + rect.height / 2 > vh / 2;
-      return setCardPos({ top: targetLow ? 16 : vh - ch - 88, left: (vw - cw) / 2 });
-    }
-    const below = rect.top + rect.height + PAD + 14;
-    const top = below + ch < vh - 12 ? below : Math.max(12, rect.top - PAD - 14 - ch);
-    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - cw / 2), vw - cw - 12);
-    setCardPos({ top, left });
+    const placeCard = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const ch = card.offsetHeight;
+      const cw = card.offsetWidth;
+      let top = (vh - ch) / 2;
+      let left = (vw - cw) / 2;
+      if (rect && vw < 640) {
+        const targetLow = rect.top + rect.height / 2 > vh / 2;
+        top = targetLow ? 16 : vh - ch - 88;
+      } else if (rect) {
+        const below = rect.top + rect.height + PAD + 14;
+        top = below + ch < vh - 12 ? below : rect.top - PAD - 14 - ch;
+        left = Math.min(Math.max(12, rect.left + rect.width / 2 - cw / 2), vw - cw - 12);
+      }
+      setCardPos({ top: Math.max(12, Math.min(top, vh - ch - 12)), left });
+    };
+    placeCard();
+    window.addEventListener("resize", placeCard);
+    return () => window.removeEventListener("resize", placeCard);
   }, [rect, index]);
 
   const last = index === STEPS.length - 1;
@@ -194,14 +201,14 @@ function TourOverlay({ index, onIndex, onClose }: { index: number; onIndex: (i: 
         aria-modal="true"
         aria-labelledby="tour-title"
         tabIndex={-1}
-        className="fixed w-[min(360px,calc(100vw-24px))] rounded-sm border border-rule bg-paper p-5 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] outline-none transition-[top,left,opacity] duration-500 ease-out-soft"
+        className="fixed max-h-[calc(100dvh-24px)] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-sm border border-rule bg-paper p-5 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] outline-none transition-[top,left,opacity] duration-500 ease-out-soft"
         style={cardPos ? { top: cardPos.top, left: cardPos.left } : { opacity: 0 }}
       >
         <div className="flex items-center justify-between gap-3">
           <span className="num text-[12px] font-[600] text-accent-text">
             {index + 1} de {STEPS.length}
           </span>
-          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink" aria-label="Fechar o tour">
+          <button type="button" onClick={onClose} className="grid size-12 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink" aria-label="Fechar o tour">
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -220,7 +227,7 @@ function TourOverlay({ index, onIndex, onClose }: { index: number; onIndex: (i: 
           <button
             type="button"
             onClick={() => (index > 0 ? onIndex(index - 1) : onClose())}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-[560] text-muted hover:bg-sunk hover:text-ink"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-full px-3 text-[14px] font-[560] text-muted hover:bg-sunk hover:text-ink"
           >
             {index > 0 ? (
               <>
@@ -233,7 +240,7 @@ function TourOverlay({ index, onIndex, onClose }: { index: number; onIndex: (i: 
           <button
             type="button"
             onClick={() => (last ? onClose() : onIndex(index + 1))}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-5 text-[14px] font-[620] text-accent-ink transition hover:brightness-110"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-full bg-accent px-5 text-[14px] font-[620] text-accent-ink transition hover:brightness-110"
           >
             {last ? "Concluir" : index === 0 ? "Começar" : "Próximo"} {!last && <ArrowRight className="size-4" aria-hidden />}
           </button>
