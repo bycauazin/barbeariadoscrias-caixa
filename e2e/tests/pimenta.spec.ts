@@ -74,5 +74,7 @@ test("fiado: pagou metade, o resto vai para o Livro da Pimenta; Recebi entra no 
 
   await page.goto("/resumo");
   await expect(page.getByText("Ninguém te deve.", { exact: false })).toBeVisible();
+  await page.goto("/relatorios?periodo=today");
+  await expect(page.getByText("Zé da Carla · da rua 10", { exact: true })).toBeVisible();
   await context.close();
 });

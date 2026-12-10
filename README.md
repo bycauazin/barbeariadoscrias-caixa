@@ -16,7 +16,10 @@ barbeariadoscrias-caixa/
 - Regras, modelo de acesso e decisões: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Como rodar a API e os testes: [caixa-back/README.md](caixa-back/README.md).
 - Como rodar a interface: [caixa-front/README.md](caixa-front/README.md).
+- O [guia do primeiro acesso](caixa-front/src/features/help/README.md) mapeia o tour, o tutorial e a instalação no celular.
 - Cadastro individual de clientes, com código automático e seleção em atendimentos e fiados: [tela Clientes](caixa-front/src/features/clients/README.md).
+- Os [relatórios individuais](caixa-front/src/features/reports/README.md) mostram nome e **Como lembrar** nos melhores clientes e nos clientes sumidos.
+- A demonstração inclui clientes fictícios com **Como lembrar**, inclusive homônimos. Veja os [dados da demonstração](caixa-back/src/services/README.md).
 - Memória compartilhada entre agentes: [.agents/](.agents/CONTEXT.md) (ver [AGENTS.md](AGENTS.md)).
 
 ## Publicar (Vercel + Neon)

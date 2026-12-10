@@ -81,11 +81,14 @@ describe("numbers", () => {
   });
 
   it("best clients and clients gone for more than 30 days", () => {
-    const names = new Map([["c1", "João"], ["c2", "Pedro"]]);
+    const clients = new Map([
+      ["c1", { name: "João", note: "da rua 10" }],
+      ["c2", { name: "João", note: null }],
+    ]);
     const rows = [appt("2026-12-01", "09:00", 3000, "PIX", "c1"), appt("2026-12-02", "09:00", 3000, "PIX", "c1"), appt("2026-12-02", "10:00", 9000, "PIX", "c2")];
-    expect(topClients(rows, names)).toEqual([
-      { id: "c2", name: "Pedro", visits: 1, totalCents: 9000 },
-      { id: "c1", name: "João", visits: 2, totalCents: 6000 },
+    expect(topClients(rows, clients)).toEqual([
+      { id: "c2", name: "João", note: null, visits: 1, totalCents: 9000 },
+      { id: "c1", name: "João", note: "da rua 10", visits: 2, totalCents: 6000 },
     ]);
     const gone = goneClients(
       [

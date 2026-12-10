@@ -18,9 +18,36 @@ import HistoryService from "./HistoryService.ts";
  */
 const DAYS = 21;
 const CLIENTS = [
-  ["João Pedro", "Caio", "Matheus", "Lucas Silva", "Gabriel", "Rafa do 12", "Thiago", "Vinícius", "Enzo", "Davi", "Murilo", "Pedro Henrique"],
-  ["Bruno", "Leandro", "Igor", "Felipe", "Juninho", "Renan", "Samuel", "Kauã", "Arthur", "Otávio", "Wesley", "Nicolas"],
-];
+  [
+    { name: "João Pedro", note: "do time de futsal" },
+    { name: "Caio", note: "da rua 10" },
+    { name: "Caio", note: "do mercado da praça" },
+    { name: "Matheus", note: "filho do padeiro" },
+    { name: "Lucas Silva", note: "do prédio azul" },
+    { name: "Gabriel", note: "da turma da noite" },
+    { name: "Rafa do 12", note: "do bloco B" },
+    { name: "Thiago", note: "da oficina" },
+    { name: "Vinícius", note: "do quiosque" },
+    { name: "Enzo", note: "vai com o avô" },
+    { name: "Davi", note: "do clube de xadrez" },
+    { name: "Murilo", note: "do açougue" },
+    { name: "Pedro Henrique", note: "da feira de sábado" },
+  ],
+  [
+    { name: "Bruno", note: "da portaria" },
+    { name: "Leandro", note: "do campo do bairro" },
+    { name: "Igor", note: "da papelaria" },
+    { name: "Felipe", note: "primo do Samuel" },
+    { name: "Juninho", note: "da casa verde" },
+    { name: "Renan", note: "do posto" },
+    { name: "Samuel", note: "da bicicletaria" },
+    { name: "Kauã", note: "do colégio da praça" },
+    { name: "Arthur", note: "irmão do Otávio" },
+    { name: "Otávio", note: "vai com o Arthur" },
+    { name: "Wesley", note: "da loja de tintas" },
+    { name: "Nicolas", note: "do condomínio do lago" },
+  ],
+] satisfies { name: string; note: string }[][];
 /** Weights of each demo service (corte and disfarçado sell the most). */
 const WEIGHTS = [6, 9, 5, 3, 3, 1, 2, 1, 1, 1];
 const PAYMENT_WEIGHTS = [6, 3, 1, 2];
@@ -43,7 +70,9 @@ export async function fillDemoShop(tx: Tx, shop: Shop, partners: { id: string; n
   const nowMinutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3));
 
   for (const [index, userId] of partnerIds.entries()) {
-    const clients = await tx.client.createManyAndReturn({ data: (CLIENTS[index] ?? []).map((name) => ({ shopId: shop.id, userId, name })) });
+    const clients = await tx.client.createManyAndReturn({
+      data: (CLIENTS[index] ?? []).map(({ name, note }) => ({ shopId: shop.id, userId, name, note })),
+    });
     const appointments: Prisma.AppointmentCreateManyInput[] = [];
     const items: Prisma.AppointmentItemCreateManyInput[] = [];
     const owedOf = new Map<string, { cents: number; last: string }>();

@@ -261,6 +261,11 @@ describe("clientes: renomear e juntar", () => {
     expect((await send(a, "post", "/appointments", { ...cut, clientName: "João Silva" })).status).toBe(422);
     expect((await send(b, "post", "/appointments", { ...cut, clientId: joao.id })).status).toBe(404);
     expect((await send(a, "post", "/appointments", { ...cut, clientId: joao.id })).body.data.client).toEqual(joao);
+    expect((await send(a, "post", "/appointments", { ...cut, clientId: other.id, date: addDays(today(), -31), time: "10:00" })).status).toBe(201);
+    const reports = (await a.agent.get("/api/v1/reports?preset=today")).body.data;
+    expect(reports.topClients).toMatchObject([{ id: joao.id, name: joao.name, note: joao.note }]);
+    expect(reports.goneClients).toMatchObject([{ id: other.id, name: other.name, note: other.note }]);
+    expect((await b.agent.get("/api/v1/reports?preset=today")).body.data).toMatchObject({ topClients: [], goneClients: [] });
     expect((await send(b, "post", "/pimenta/entries", { clientId: other.id, amountCents: 1000 })).status).toBe(404);
     const fiado = await send(a, "post", "/pimenta/entries", { clientId: other.id, amountCents: 1000 });
     expect(fiado.body.data).toMatchObject({ client: other, balanceCents: 1000 });

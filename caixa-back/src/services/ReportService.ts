@@ -70,7 +70,7 @@ class ReportService {
     const prevTotals = totalsOf(prev);
     const profitCents = totals.revenueCents - myShareCents;
     const prevProfitCents = prevTotals.revenueCents - prevShareCents;
-    const names = new Map(clients.map((c) => [c.id, c.name]));
+    const clientsById = new Map(clients.map((c) => [c.id, c]));
     const icons = new Map(services.map((s) => [s.name, s.icon])); // names are unique in a shop; a renamed one falls back to scissors
 
     return {
@@ -89,7 +89,7 @@ class ReportService {
       fiado: tabMoves(now, received),
       byDay: byDay(now, period),
       weekdayHour: weekdayHourGrid(now),
-      topClients: topClients(now, names),
+      topClients: topClients(now, clientsById),
       goneClients: goneClients(clients, today, CLIENT_GONE_DAYS).slice(0, 20),
     };
   }

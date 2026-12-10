@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/Field";
 import { HelpTip } from "@/components/ui/Help";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Layout";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
+import { clientLabel } from "@/features/clients/client-identity";
 import { PepperBookIcon } from "@/features/pimenta/PepperIcon";
 import { NoShop } from "@/features/shop/NoShop";
 import { cn } from "@/lib/cn";
@@ -252,10 +253,10 @@ export function ReportsPage() {
                       </span>
                       <Avatar name={c.name} tone={i === 0 ? "accent" : "neutral"} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-[560]">{c.name}</span>
+                        <span className="block wrap-anywhere font-[560]">{clientLabel(c)}</span>
                         <span className="block text-[12.5px] text-muted">{c.visits === 1 ? "1 visita" : `${c.visits} visitas`}</span>
                       </span>
-                      <span className="num font-[620]">{formatBRL(c.totalCents)}</span>
+                      <span className="num shrink-0 whitespace-nowrap font-[620]">{formatBRL(c.totalCents)}</span>
                     </li>
                   ))}
                 </ol>
@@ -277,7 +278,7 @@ export function ReportsPage() {
                   {data.goneClients.slice(0, Math.max(4, data.topClients.length)).map((c) => (
                     <li key={c.id} className="flex flex-1 items-center gap-3 px-5 py-2.5 text-[14px]">
                       <Avatar name={c.name} />
-                      <span className="min-w-0 flex-1 truncate font-[560]">{c.name}</span>
+                      <span className="min-w-0 flex-1 wrap-anywhere font-[560]">{clientLabel(c)}</span>
                       <span className={cn("num rounded-full px-2 py-0.5 text-[12px] font-[600]", c.daysAway > 60 ? "bg-danger-soft text-danger" : "bg-neg-soft text-neg")}>há {c.daysAway} dias</span>
                     </li>
                   ))}
@@ -295,8 +296,8 @@ export function ReportsPage() {
                   {data.goneClients.length === 1 ? "1 cliente sumido" : `${data.goneClients.length} clientes sumidos`}
                   <HelpTip about="Clientes sumidos">Clientes que vinham e não voltam há mais de 30 dias. Bom para mandar uma mensagem chamando de volta.</HelpTip>
                 </span>
-                <span className="block text-[13px] text-muted">
-                  {data.goneClients.map((c) => `${c.name} (há ${c.daysAway} dias)`).join(" · ")}
+                <span className="block wrap-anywhere text-[13px] text-muted">
+                  {data.goneClients.map((c) => `${clientLabel(c)} (há ${c.daysAway} dias)`).join(" · ")}
                 </span>
               </span>
               <Link to="/clientes?filtro=sumidos" className="text-[13.5px] font-[560] text-accent-text underline-offset-4 hover:underline">

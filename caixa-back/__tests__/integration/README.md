@@ -11,4 +11,5 @@ Por assunto: [shop.test.ts](shop.test.ts) (barbearia, convite, entrada, limite d
 
 Execute `npm run test:integration` em [caixa-back](../../README.md).
 
-[appointments.test.ts](appointments.test.ts) cobre nomes repetidos, códigos distintos e o vínculo por ID em atendimentos e fiados.
+[appointments.test.ts](appointments.test.ts) cobre nomes repetidos, códigos distintos, vínculo por ID em atendimentos e fiados e o **Como lembrar** nos relatórios individuais.
+[demo.test.ts](demo.test.ts) verifica os clientes fictícios com homônimos, códigos distintos e **Como lembrar**.

@@ -128,12 +128,16 @@ export function byDay(appointments: readonly ReportAppointment[], period: Period
   return [...days.values()];
 }
 
+type ReportClient = { name: string; note: string | null };
+type TopClient = ReportClient & { id: string; visits: number; totalCents: number };
+
 /** The barber's best clients in the period: most spent, then most visits. */
-export function topClients(appointments: readonly ReportAppointment[], names: ReadonlyMap<string, string>, limit = 10): { id: string; name: string; visits: number; totalCents: number }[] {
-  const rows = new Map<string, { id: string; name: string; visits: number; totalCents: number }>();
+export function topClients(appointments: readonly ReportAppointment[], clients: ReadonlyMap<string, ReportClient>, limit = 10): TopClient[] {
+  const rows = new Map<string, TopClient>();
   for (const a of appointments) {
     if (!a.clientId) continue;
-    const row = rows.get(a.clientId) ?? { id: a.clientId, name: names.get(a.clientId) ?? "Cliente", visits: 0, totalCents: 0 };
+    const client = clients.get(a.clientId);
+    const row = rows.get(a.clientId) ?? { id: a.clientId, name: client?.name ?? "Cliente", note: client?.note ?? null, visits: 0, totalCents: 0 };
     row.visits += 1;
     row.totalCents += a.totalCents;
     rows.set(a.clientId, row);

@@ -40,9 +40,12 @@ describe("demonstration accounts", () => {
     const partners = await prisma.appointment.count({ where: { shopId: res.body.data.user.shop.id, userId: { not: visitorId } } });
     expect(own).toBeGreaterThan(30);
     expect(partners).toBeGreaterThan(30);
-    const clients = (await agent.get("/api/v1/clients")).body.data;
-    expect(clients.map((c: { name: string }) => c.name)).toContain("Caio");
-    expect(clients.map((c: { name: string }) => c.name)).not.toContain("Leandro"); // the partner's client
+    const clients = (await agent.get("/api/v1/clients")).body.data as { name: string; note: string | null; number: number }[];
+    const caios = clients.filter((client) => client.name === "Caio");
+    expect(caios.map((client) => client.note).sort()).toEqual(["da rua 10", "do mercado da praça"]);
+    expect(new Set(caios.map((client) => client.number)).size).toBe(2);
+    expect(clients.filter((client) => !client.note)).toEqual([]);
+    expect(clients.map((client) => client.name)).not.toContain("Leandro"); // the partner's client
     expect((await agent.get("/api/v1/history")).body.data).toEqual([]); // the demo's own data is nobody's action
 
     // Contas da barbearia: fixed bills, a balance between the two, and a mural; the settled expense stays frozen.

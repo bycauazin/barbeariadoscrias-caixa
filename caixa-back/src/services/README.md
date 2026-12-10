@@ -31,10 +31,10 @@ Regras de negócio e orquestração dos casos de uso: o "como" e o "quando" do d
 | `TabService` | Livro da Pimenta (individual): saldo por cliente, página do cliente, anotar fiado, "Recebi" (até o saldo), apagar; `assertNotOverpaid` impede saldo negativo |
 | [`ClientService`](ClientService.ts) | cadastro individual com código único, edição, junção, visitas, gasto e última visita |
 | `SharedBillsService` | Contas da barbearia (nível barbearia): despesas divididas em partes iguais (pagador = sessão), contas fixas do mês, acertos, saldo entre sócios, avisos no Telegram |
-| `ReportService` | relatórios individuais (período, comparação, por serviço/forma/dia, movimento, clientes, lucro) e os totais rápidos do bot |
+| `ReportService` | relatórios individuais (período, comparação, por serviço/forma/dia, movimento, clientes com **Como lembrar**, lucro) e os totais rápidos do bot |
 | `OnboardingService` | "Primeiros passos" (só fatos sim/não) |
 | [`telegram/`](telegram/README.md) | o bot: vínculo, webhook, regras, leitura com IA, rascunhos, consultas, avisos |
-| `demoData.ts` | semanas fictícias da demonstração: serviços fictícios, clientes e atendimentos de cada sócio fictício, e as contas da barbearia (gravadas pelo Histórico, para o mural) |
+| [`demoData.ts`](demoData.ts) | semanas fictícias da demonstração, com serviços, clientes com **Como lembrar** (incluindo dois Caios), atendimentos de cada sócio e as contas da barbearia no mural |
 | `AdminService` | admin da plataforma: contas, barbearias (sem valores), aprovar, excluir |
 | `AccountSecurityService` | aparelhos, 2FA, exportação LGPD, excluir conta |
 | `DemoService` | demonstração: barbearia fictícia com dois sócios fictícios; o visitante entra como um deles. Cada etapa dá dados às telas novas aqui. Teste: [demo.test.ts](../../__tests__/integration/demo.test.ts) |

@@ -61,7 +61,7 @@ Erros: `{ meta: { success: false }, code, message, fields? }`. `fields` traz a m
 
 | Prefixo | Recurso |
 | --- | --- |
-| `/api/v1/auth`, `/api/v1/me` | login (com verificação em duas etapas), logout, sessão, `POST /auth/demo` (demonstração, pública), criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
+| `/api/v1/auth`, `/api/v1/me` | login (com verificação em duas etapas), logout, sessão, `POST /auth/demo` (demonstração pública com [clientes fictícios](src/services/demoData.ts)), criar conta, confirmar e-mail, esqueci a senha, trocar e-mail, perfil, senha |
 | `/api/v1/me/sessions`, `/api/v1/me/two-factor`, `/api/v1/me/export`, `DELETE /api/v1/me` | segurança: aparelhos conectados, verificação em duas etapas e códigos de recuperação, baixar meus dados, excluir conta |
 | `/api/v1/admin/users`, `/api/v1/admin/shops` | só o admin da plataforma: contas, liberar (`POST /users/:id/approve`, cria a barbearia pedida), excluir; lista de barbearias (nomes, nunca valores) |
 | `/api/v1/invites/preview` | público: nome e cidade da barbearia de um link de convite |
