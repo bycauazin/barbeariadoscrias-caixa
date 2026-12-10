@@ -4,7 +4,7 @@ import { civilDateToDb } from "../utils/dateUtils.ts";
 import { IndividualDao, memberFilter, type Scope } from "./ScopedDao.ts";
 
 const WITH_DETAILS = {
-  client: { select: { id: true, name: true } },
+  client: { select: { id: true, name: true, number: true } },
   items: { orderBy: { position: "asc" }, select: { id: true, serviceId: true, name: true, priceCents: true } },
 } satisfies Prisma.AppointmentInclude;
 

@@ -51,17 +51,20 @@ class TabService {
   async overview(scope: MemberScope) {
     const today = this.today(scope);
     const [balances, clients] = await Promise.all([this.balances(scope), ClientDao.list(scope)]);
-    const names = new Map(clients.map((c) => [c.id, c.name]));
-    const open = openTabs(balances.values()).map((b) => ({
-      id: b.clientId,
-      name: names.get(b.clientId) ?? "Cliente",
-      balanceCents: b.balanceCents,
-      chargedCents: b.chargedCents,
-      paidCents: b.paidCents,
-      since: b.since,
-      daysOpen: b.since ? periodDays({ from: b.since, to: today }) - 1 : null,
-      lastPaymentDate: b.lastPaymentDate,
-    }));
+    const byId = new Map(clients.map((c) => [c.id, c]));
+    const open = openTabs(balances.values()).flatMap((b) => {
+      const client = byId.get(b.clientId);
+      if (!client) return [];
+      return [{
+        ...client,
+        balanceCents: b.balanceCents,
+        chargedCents: b.chargedCents,
+        paidCents: b.paidCents,
+        since: b.since,
+        daysOpen: b.since ? periodDays({ from: b.since, to: today }) - 1 : null,
+        lastPaymentDate: b.lastPaymentDate,
+      }];
+    });
     return { today, totalCents: open.reduce((sum, c) => sum + c.balanceCents, 0), clients: open };
   }
 
@@ -92,7 +95,7 @@ class TabService {
       ...payments.map((p) => ({ kind: "payment" as const, id: p.id, date: dbToCivilDate(p.date), time: p.time, amountCents: p.amountCents, totalCents: null, description: "Pagou", note: p.note, method: p.method as PaymentMethod | null })),
     ].sort((x, y) => y.date.localeCompare(x.date) || (y.time ?? "").localeCompare(x.time ?? ""));
     return {
-      client: { id: client.id, name: client.name },
+      client: { id: client.id, name: client.name, number: client.number },
       balanceCents: b?.balanceCents ?? 0,
       chargedCents: b?.chargedCents ?? 0,
       paidCents: b?.paidCents ?? 0,
@@ -101,11 +104,16 @@ class TabService {
     };
   }
 
-  /** "Anotar fiado": a debt written straight in the book. The client is created when new. */
+  /** "Anotar fiado": a debt written straight in the book. */
   async addEntry(scope: MemberScope, input: TabEntryInput) {
     const date = this.checkDate(scope, input.date);
     const clientId = await withTransaction(async (tx) => {
-      const id = await ClientService.idFor(scope, input.clientName, tx);
+      const id = input.clientId
+        ? await ClientService.requireId(scope, input.clientId, tx)
+        : input.clientName
+          ? await ClientService.idFor(scope, input.clientName, tx)
+          : null;
+      if (!id) throw fieldError("clientId", "Escolha o cliente.");
       await TabEntryDao.create(scope, { clientId: id, date: civilDateToDb(date), amountCents: input.amountCents, note: input.note ?? null }, { tx });
       return id;
     });

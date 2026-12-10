@@ -35,7 +35,7 @@ const toDto = (a: AppointmentWithDetails) => ({
   paidCents: paidCents(a),
   /** Each part of the payment at the time ([] for a cortesia or a fiado in full). */
   payments: paymentParts(a).map((p) => ({ method: p.method as PaymentMethod, amountCents: p.cents })),
-  client: a.client ? { id: a.client.id, name: a.client.name } : null,
+  client: a.client,
   note: a.note,
   totalCents: a.totalCents,
   items: a.items.map((i) => ({ id: i.id, serviceId: i.serviceId, name: i.name, priceCents: i.priceCents })),
@@ -191,8 +191,12 @@ class AppointmentService {
     if (badSplit) throw fieldError("split", badSplit);
 
     let clientId = current?.clientId ?? null;
-    if (input.clientName !== undefined) clientId = input.clientName ? await ClientService.idFor(scope, input.clientName, tx) : null;
-    if (owedCents > 0 && !clientId) throw fieldError("clientName", "Quem ficou devendo? Escreva o nome do cliente.");
+    if (input.clientId !== undefined) clientId = input.clientId ? await ClientService.requireId(scope, input.clientId, tx) : null;
+    else if (input.clientName !== undefined) clientId = input.clientName ? await ClientService.idFor(scope, input.clientName, tx) : null;
+    if (owedCents > 0 && !clientId) {
+      if (input.clientId === undefined) throw fieldError("clientName", "Quem ficou devendo? Escreva o nome do cliente.");
+      throw fieldError("clientId", "Quem ficou devendo? Escolha o cliente.");
+    }
     const note = input.note !== undefined ? input.note : (current?.note ?? null);
 
     return {

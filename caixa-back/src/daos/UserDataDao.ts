@@ -28,7 +28,7 @@ class UserDataDao {
       }),
       prisma.auditLog.findMany({ ...byDate, select: { action: true, entityType: true, entityId: true, shopId: true, createdAt: true } }),
       // Individual tables: only rows whose user_id is this user.
-      prisma.client.findMany({ ...byDate, select: { id: true, shopId: true, name: true, createdAt: true } }),
+      prisma.client.findMany({ ...byDate, select: { id: true, shopId: true, name: true, number: true, createdAt: true } }),
       prisma.appointment.findMany({
         where: { userId },
         orderBy: [{ date: "asc" }, { time: "asc" }],
@@ -43,7 +43,7 @@ class UserDataDao {
           owedCents: true,
           totalCents: true,
           note: true,
-          client: { select: { name: true } },
+          client: { select: { name: true, number: true } },
           items: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } },
           createdAt: true,
         },
@@ -52,12 +52,12 @@ class UserDataDao {
       prisma.tabEntry.findMany({
         where: { userId },
         orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-        select: { id: true, shopId: true, date: true, amountCents: true, note: true, client: { select: { name: true } }, createdAt: true },
+        select: { id: true, shopId: true, date: true, amountCents: true, note: true, client: { select: { name: true, number: true } }, createdAt: true },
       }),
       prisma.tabPayment.findMany({
         where: { userId },
         orderBy: [{ date: "asc" }, { time: "asc" }],
-        select: { id: true, shopId: true, date: true, time: true, method: true, amountCents: true, note: true, client: { select: { name: true } }, createdAt: true },
+        select: { id: true, shopId: true, date: true, time: true, method: true, amountCents: true, note: true, client: { select: { name: true, number: true } }, createdAt: true },
       }),
     ]);
     return { user, settings, memberships, history, auditLogs, clients, appointments, tabEntries, tabPayments };

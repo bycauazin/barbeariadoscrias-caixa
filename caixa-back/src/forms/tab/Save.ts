@@ -16,10 +16,14 @@ const clientName = z
   .max(CLIENT_NAME_MAX, { error: `Use no máximo ${CLIENT_NAME_MAX} caracteres.` });
 
 const entryBody = z.strictObject({
-  clientName,
+  clientId: z.uuid({ error: "Escolha o cliente." }).optional(),
+  clientName: clientName.optional(),
   amountCents: positiveCentsSchema,
   date: civilDateSchema.optional(),
   note: optionalTextSchema(TAB_NOTE_MAX),
+}).refine((entry) => entry.clientId !== undefined || entry.clientName !== undefined, {
+  path: ["clientId"],
+  error: "Escolha o cliente.",
 });
 
 /** "Anotar fiado": a debt written straight in the book (not from an appointment). */

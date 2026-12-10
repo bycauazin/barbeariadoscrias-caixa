@@ -7,7 +7,7 @@ livro de quem está logado. Regras e tabelas: [docs/ARCHITECTURE.md](../../../..
   primeiro). `?cliente=<id>` abre a página do cliente (links de Hoje e do Resumo usam isso).
 - [PimentaSheets.tsx](PimentaSheets.tsx): `ClientSheet` (saldo, fiados e pagamentos, apagar anotação ou pagamento),
   `ReceiveSheet` ("Recebi": Tudo, Metade ou o valor, e a forma; entra no caixa de hoje) e `EntrySheet` (anotar fiado
-  sem atendimento).
+  sem atendimento, com o [seletor de clientes](../clients/ClientPicker.tsx) por nome ou código).
 - [PepperIcon.tsx](PepperIcon.tsx): desenhados no grid do Lucide (`createLucideIcon`). `PepperBookIcon` (caderno com
   a pimenta na capa) é o Livro: título, Resumo, Hoje, Relatórios, tela vazia. `PepperIcon` (só a pimenta) é a ação de
   fiar: botão "Fiado" da folha de lançar, anotações dentro do livro e a Ajuda.

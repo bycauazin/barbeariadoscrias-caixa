@@ -32,6 +32,7 @@ const body = z
     courtesy: z.boolean().optional(),
     owedCents: nonNegativeCentsSchema.optional(),
     allowDuplicate: z.boolean().optional(),
+    clientId: z.uuid({ error: "Escolha o cliente." }).nullable().optional(),
     clientName: optionalTextSchema(CLIENT_NAME_MAX),
     note: optionalTextSchema(APPOINTMENT_NOTE_MAX),
     date: civilDateSchema.optional(),

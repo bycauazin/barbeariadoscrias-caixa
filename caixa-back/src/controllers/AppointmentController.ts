@@ -54,6 +54,12 @@ class AppointmentController extends BaseController {
     };
   }
 
+  createClient(): Handler {
+    return async (req, res) => {
+      this.created(res, await ClientService.create(this.scope(req), this.input(req, forms.client.Create).body.name));
+    };
+  }
+
   renameClient(): Handler {
     return async (req, res) => {
       const { params, body } = this.input(req, forms.client.Rename);

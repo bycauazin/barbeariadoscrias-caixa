@@ -51,8 +51,9 @@ const DESCRIBERS: Array<(of: ChangesOf) => string | null> = [
   },
   // Clientes (individual): renamed, or joined into another (its visits moved too).
   (of) => {
-    const change = of("client").find((c) => c.before);
-    if (!change?.before) return null;
+    const change = of("client")[0];
+    if (!change) return null;
+    if (!change.before) return change.after ? `Cadastrou o cliente “${change.after.name}”` : null;
     const { before: b, after: a } = change;
     if (a) return b.name !== a.name ? `Renomeou o cliente “${b.name}” para “${a.name}”` : `Editou o cliente “${a.name}”`;
     const moved = of("appointment").filter((c) => c.before && c.after).length;

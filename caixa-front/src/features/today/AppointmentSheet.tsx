@@ -1,5 +1,5 @@
 import { ChevronDown, Gift, Minus, Plus, Split, Trash2, X } from "lucide-react";
-import { type FormEvent, useId, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
@@ -9,13 +9,15 @@ import { HelpTip } from "@/components/ui/Help";
 import { Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { serviceIcon } from "@/features/services/service-icons";
+import { ClientPicker } from "@/features/clients/ClientPicker";
+import type { ClientIdentity } from "@/features/clients/client-identity";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
 import { PepperIcon } from "@/features/pimenta/PepperIcon";
-import type { Appointment, AppointmentRequest, ClientList, PaymentMethod, ServiceItem, ServiceList, TopServices } from "@/types/api";
+import type { Appointment, AppointmentRequest, PaymentMethod, ServiceItem, ServiceList, TopServices } from "@/types/api";
 
 /** One line per service picked; tapping the same service again adds another line. */
 /** serviceId is null only in theory: a service already used is deactivated, never deleted (ServiceService.remove). */
@@ -55,8 +57,6 @@ export function AppointmentSheet({
   const editing = Boolean(appointment);
   const services = useApi<ServiceList>("/services");
   const top = useApi<TopServices>("/appointments/top-services");
-  const clients = useApi<ClientList>("/clients");
-  const listId = useId();
 
   const [lines, setLines] = useState<Line[]>(() =>
     appointment ? appointment.items.map((i) => ({ key: ++lineKey, serviceId: i.serviceId, name: i.name, icon: null, priceCents: i.priceCents })) : [],
@@ -67,7 +67,8 @@ export function AppointmentSheet({
   // Fiado: what the client paid now; the rest of the total goes to the Livro da Pimenta. null = paid in full.
   const [paidNow, setPaidNow] = useState<number | null>(appointment && appointment.owedCents > 0 ? appointment.paidCents : null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
-  const [clientName, setClientName] = useState(appointment?.client?.name ?? "");
+  const [client, setClient] = useState<ClientIdentity | null>(appointment?.client ?? null);
+  const [clientSearchPending, setClientSearchPending] = useState(false);
   const [note, setNote] = useState(appointment?.note ?? "");
   const [when, setWhen] = useState({ date: appointment?.date ?? date, time: appointment?.time ?? "" });
   const [more, setMore] = useState(Boolean(appointment?.note) || date !== today);
@@ -86,9 +87,9 @@ export function AppointmentSheet({
   const fiado = paidNow !== null && !courtesy;
   const paid = fiado ? Math.min(paidNow, total) : total;
   const owed = total - paid;
-  const needsClient = owed > 0 && !clientName.trim();
+  const needsClient = owed > 0 && !client;
   const splitOk = !split || paid === 0 || (split.method !== null && split.method !== payment && split.amountCents > 0 && split.amountCents < paid);
-  const ready = lines.length > 0 && (courtesy || (lines.every((l) => l.priceCents > 0) && (paid === 0 || payment) && splitOk && !needsClient));
+  const ready = lines.length > 0 && !clientSearchPending && (courtesy || (lines.every((l) => l.priceCents > 0) && (paid === 0 || payment) && splitOk && !needsClient));
 
   function add(service: ServiceItem) {
     if (lines.length >= 10) return toast.error("No máximo 10 serviços por atendimento.");
@@ -101,7 +102,7 @@ export function AppointmentSheet({
       setErrors({
         items: lines.length === 0 ? "Escolha pelo menos um serviço." : undefined,
         paymentMethod: payment || courtesy || paid === 0 ? undefined : "Escolha a forma de pagamento.",
-        clientName: needsClient ? "Quem ficou devendo? Escreva o nome." : undefined,
+        clientId: needsClient ? "Quem ficou devendo? Escolha o cliente." : undefined,
       });
       return;
     }
@@ -115,7 +116,7 @@ export function AppointmentSheet({
       owedCents: courtesy ? 0 : owed,
       split: !courtesy && paid > 0 && split?.method ? { method: split.method, amountCents: split.amountCents } : null,
       allowDuplicate,
-      clientName: clientName.trim() || null,
+      clientId: client?.id ?? null,
       note: note.trim() || null,
     };
     if (more || editing) {
@@ -231,7 +232,7 @@ export function AppointmentSheet({
                     ) : (
                       <>
                         Fica na pimenta: <strong className="num font-[650] text-neg">{formatBRL(owed, { reveal: true })}</strong>
-                        {needsClient && <span className="block">Escreva o nome do cliente abaixo.</span>}
+                        {needsClient && <span className="block">Escolha ou cadastre o cliente abaixo.</span>}
                       </>
                     )}
                   </span>
@@ -408,18 +409,7 @@ export function AppointmentSheet({
         )}
 
         {/* Optional */}
-        <Field label="Cliente" optional={owed === 0} error={errors.clientName}>
-          {(a11y) => (
-            <>
-              <Input {...a11y} value={clientName} onChange={(e) => setClientName(e.target.value)} list={listId} maxLength={60} autoComplete="off" placeholder={owed > 0 ? "Quem ficou devendo" : "Nome, se quiser"} />
-              <datalist id={listId}>
-                {(clients.data ?? []).map((c) => (
-                  <option key={c.id} value={c.name} />
-                ))}
-              </datalist>
-            </>
-          )}
-        </Field>
+        <ClientPicker value={client} onChange={setClient} onSearchPending={setClientSearchPending} optional={owed === 0} error={errors.clientId} />
 
         {!more ? (
           <button type="button" onClick={() => setMore(true)} className="flex min-h-11 items-center gap-1.5 self-start rounded-sm text-[14px] font-[560] text-muted hover:text-ink">

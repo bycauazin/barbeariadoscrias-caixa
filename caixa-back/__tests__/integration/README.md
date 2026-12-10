@@ -10,3 +10,5 @@ API + banco `caixa_test` (Supertest). [global-setup.ts](global-setup.ts) aplica 
 Por assunto: [shop.test.ts](shop.test.ts) (barbearia, convite, entrada, limite de sócios), [history.test.ts](history.test.ts), [signup.test.ts](signup.test.ts), [auth.test.ts](auth.test.ts), [security.test.ts](security.test.ts) (2FA, LGPD, excluir conta), [admin-users.test.ts](admin-users.test.ts), [demo.test.ts](demo.test.ts) (inclui as contas e o mural da demo), [appointments.test.ts](appointments.test.ts), [pimenta.test.ts](pimenta.test.ts) (fiado: pago em parte, recebido no dia em que pagou, saldo nunca negativo, Histórico, juntar clientes, relatório), [shared-bills.test.ts](shared-bills.test.ts) (divisão, contas fixas, acertos, mural, sair com saldo zero, aviso no Telegram), [telegram.test.ts](telegram.test.ts) (webhook, vínculo, rascunhos, consultas, desfazer, leitura com IA falsa via `setAiReader`; nada sai da máquina: `setTelegramTransport`).
 
 Execute `npm run test:integration` em [caixa-back](../../README.md).
+
+[appointments.test.ts](appointments.test.ts) cobre nomes repetidos, códigos distintos e o vínculo por ID em atendimentos e fiados.

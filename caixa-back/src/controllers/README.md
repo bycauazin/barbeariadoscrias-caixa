@@ -25,7 +25,7 @@ Apenas handlers HTTP: traduzem Request → Service → Response. Controllers sã
 | --- | --- |
 | `AuthController`, `SecurityController`, `AdminController` | conta, segurança, admin |
 | `ShopController` | barbearia, convite, sair, primeiros passos (`/onboarding`) |
-| `ServiceController`, `AppointmentController` | serviços; atendimentos, clientes, relatórios (`/reports`) |
+| `ServiceController`, [`AppointmentController`](AppointmentController.ts) | serviços, atendimentos, cadastro individual de clientes e relatórios (`/reports`) |
 | `SharedBillsController` | `/shared/*`: contas da barbearia |
 | `HistoryController` | Histórico e desfazer |
 | `TelegramController` | `/telegram` e `/telegram/link` (conta) e o webhook `POST /api/telegram/webhook` (segredo no cabeçalho, montado em `app.ts`) |

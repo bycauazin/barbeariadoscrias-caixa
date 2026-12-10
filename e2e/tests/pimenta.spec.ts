@@ -17,14 +17,30 @@ test("fiado: pagou metade, o resto vai para o Livro da Pimenta; Recebi entra no 
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/hoje/);
 
-  // Corte, Fiado → Metade, Pix, the client's name, Salvar.
+  await page.goto("/clientes");
+  for (let index = 0; index < 2; index++) {
+    await page.getByRole("button", { name: "Novo cliente" }).click();
+    await page.getByLabel("Nome ou apelido").fill("Zé da Carla");
+    await page.getByRole("button", { name: "Cadastrar cliente" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  const clients = page.getByRole("button", { name: /^Zé da Carla #/ });
+  await expect(clients).toHaveCount(2);
+  const firstCode = (await clients.first().getAttribute("aria-label"))?.match(/#\d+/)?.[0];
+  expect(firstCode).toBeTruthy();
+  await page.getByRole("textbox", { name: "Buscar cliente" }).fill(firstCode!);
+  await expect(clients).toHaveCount(1);
+  await page.goto("/hoje");
+
+  // Corte, Fiado → Metade, Pix, choose the client by code, Salvar.
   await page.getByRole("button", { name: "Lançar atendimento" }).click();
   await page.getByRole("button", { name: /^Corte, R\$/ }).click();
   await page.getByRole("button", { name: "Fiado" }).click();
   await expect(page.getByRole("button", { name: "Salvar" })).toBeDisabled(); // a fiado needs the client's name
   await page.getByRole("button", { name: "Metade" }).click();
   await page.getByRole("button", { name: "Pix" }).click();
-  await page.getByLabel("Cliente").fill("Zé da Carla");
+  await page.getByLabel("Cliente").fill(firstCode!);
+  await page.getByRole("button", { name: `Zé da Carla ${firstCode}` }).click();
   await page.getByRole("button", { name: "Salvar" }).click();
 
   // Only what was paid is in the caixa; the rest shows as fiado and in the book.
@@ -33,7 +49,7 @@ test("fiado: pagou metade, o resto vai para o Livro da Pimenta; Recebi entra no 
 
   await page.getByRole("link", { name: /Livro da Pimenta/ }).click();
   await expect(page).toHaveURL(/\/pimenta/);
-  await page.getByRole("button", { name: /Zé da Carla/ }).click();
+  await page.getByRole("button", { name: new RegExp(`Zé da Carla.*${firstCode}`) }).click();
   await page.getByRole("button", { name: "Recebi" }).click();
   await page.getByRole("button", { name: "Tudo" }).click();
   await page.getByRole("button", { name: "Dinheiro" }).click();

@@ -31,5 +31,5 @@ Definição das rotas HTTP (Express Router): URL + método → cadeia de middlew
 | `history.ts` | Histórico e desfazer |
 | `shop.ts` (cont.) | `GET /onboarding`, `POST /shop/leave` |
 | `telegram.ts` | vínculo do Telegram da própria conta (o webhook fica em `app.ts`, fora de `/api/v1`) |
-| `shopData.ts`, `services.ts`, `appointments.ts` | dados da barbearia, serviços, atendimentos, clientes e relatórios (depois de `recordHistory`) |
+| `shopData.ts`, `services.ts`, [`appointments.ts`](appointments.ts) | dados da barbearia, serviços, atendimentos, cadastro individual (`POST /clients`) e relatórios (depois de `recordHistory`) |
 | `sharedBills.ts` | contas da barbearia `/shared/*` (depois de `recordHistory`: o mural é o Histórico) |

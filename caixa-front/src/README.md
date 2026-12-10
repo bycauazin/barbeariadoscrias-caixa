@@ -7,3 +7,5 @@
 [auth](auth/README.md) reúne a sessão, as rotas protegidas e a abertura da demonstração.
 
 [types](types/README.md) traz os tipos das respostas da API, lidos do `caixa-back` (só `import type`).
+
+[features/clients](features/clients/README.md) mantém o cadastro e o seletor por nome ou código.

@@ -212,8 +212,7 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
   cliente e observação opcionais. Cada item guarda o nome e o preço cobrado, então mudar a lista não muda o passado.
   O total é a soma dos itens, calculado no back (`utils/appointmentUtils.ts`). Data no futuro é recusada.
 - Editar troca os itens (apaga e recria) e excluir apaga os itens antes do atendimento: o Histórico guarda cada
-  linha e o "Desfazer" devolve o atendimento inteiro. O cliente nasce do nome digitado (mesmo nome em outra caixa é
-  o mesmo cliente) e é criado fora do Histórico: desfazer o lançamento mantém o nome para as sugestões.
+  linha e o "Desfazer" devolve o atendimento inteiro. No app, o cliente é selecionado pelo ID do cadastro.
 - **Fechamento do dia**: total, contagem e cada forma de pagamento (todas listadas, zero quando não usada).
 - "Mais usados primeiro" conta só os itens do próprio barbeiro nos últimos 90 dias.
 - A demonstração ganha uma lista fictícia de serviços (`DEMO_SERVICES`) e três semanas de atendimentos para cada sócio fictício (`demoData.ts`).
@@ -231,8 +230,10 @@ Tokens em `caixa-front/src/index.css`, expostos ao Tailwind 4 por `@theme inline
   hora iguais, mesmo dia) responde 409 `DUPLICATE`; a tela pergunta e reenvia com `allowDuplicate`. O bot já pede
   "Salvar" e manda `allowDuplicate`.
 - O atendimento traz `createdAt`, `updatedAt` e `edited`; a tela mostra "editado" e avisa quando a edição muda o dia.
-- **Clientes**: renomear (`PATCH /clients/:id`; nome já usado → 409 `NAME_TAKEN` com o id, e a tela oferece juntar) e
-  juntar (`POST /clients/:id/merge`: as visitas passam para o outro cliente e este é apagado, numa ação do Histórico).
+- **Clientes**: cadastrar (`POST /clients`) pela tela Clientes ou pelo seletor de atendimentos e fiados. Nome completo
+  ou apelido pode se repetir. O PostgreSQL gera um número único, inclusive para os cadastros existentes na migração.
+  Renomear (`PATCH /clients/:id`) mantém o código. Juntar (`POST /clients/:id/merge`) transfere atendimentos e fiados para
+  o cadastro escolhido, numa ação do Histórico. Chamadas antigas com `clientName` continuam aceitas quando o nome é inequívoco.
 
 ### Livro da Pimenta: fiado (2026-12-07)
 

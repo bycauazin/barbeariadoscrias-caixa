@@ -128,6 +128,13 @@ export const ISOLATION_CASES: Record<string, IsolationCase> = {
     expect((await d.agent.get("/api/v1/clients")).status).toBe(403);
   },
 
+  "POST /clients": async ({ a, b, c, d }) => {
+    const create = (member: TestUser) => member.agent.post("/api/v1/clients").set("Origin", ORIGIN).send({ name: "João da 12" });
+    for (const member of [a, b, c]) expect((await create(member)).status).toBe(201);
+    expect((await create(d)).status).toBe(403);
+    for (const member of [a, b, c]) expect((await member.agent.get("/api/v1/clients")).body.data).toHaveLength(1);
+  },
+
   "PATCH /clients/:id": async ({ a, b, c, d }) => {
     await appointmentOf(a);
     const client = await prisma.client.findFirstOrThrow({ where: { userId: a.user.id } });

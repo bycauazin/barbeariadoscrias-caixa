@@ -15,6 +15,7 @@ const member = [requireAuth, requireShopMember];
 router.get(routes.base, ...member, forms.appointment.Day.validate, AppointmentController.day());
 router.get(routes.topServices, ...member, AppointmentController.topServices());
 router.get(routes.clients, ...member, AppointmentController.clients());
+router.post(routes.clients, ...member, forms.client.Create.validate, AppointmentController.createClient());
 router.patch(routes.client, ...member, forms.client.Rename.validate, AppointmentController.renameClient());
 router.post(routes.mergeClient, ...member, forms.client.Merge.validate, AppointmentController.mergeClient());
 router.get(routes.reports, ...member, forms.report.Query.validate, AppointmentController.report());

@@ -74,6 +74,7 @@ export const ROUTE_ACCESS = {
   "GET /appointments": "individual",
   "GET /appointments/top-services": "individual",
   "GET /clients": "individual",
+  "POST /clients": "individual",
   "PATCH /clients/:id": "individual",
   "POST /clients/:id/merge": "individual",
   "GET /onboarding": "individual",

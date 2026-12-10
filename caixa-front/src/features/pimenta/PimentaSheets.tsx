@@ -1,5 +1,5 @@
 import { HandCoins, Plus, Scissors, Trash2, UserRound } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
@@ -7,12 +7,14 @@ import { Field, Input, Textarea } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
+import { ClientPicker } from "@/features/clients/ClientPicker";
+import { clientCode, type ClientIdentity } from "@/features/clients/client-identity";
 import { api, type ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { PAYMENT_METHODS, paymentLabel } from "@/lib/payments";
 import { useApi } from "@/lib/use-api";
-import type { ClientList, PaymentMethod, TabClientPage, TabEntryRequest, TabMove, TabPaymentRequest } from "@/types/api";
+import type { PaymentMethod, TabClientPage, TabEntryRequest, TabMove, TabPaymentRequest } from "@/types/api";
 import { PepperIcon } from "./PepperIcon";
 
 const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
@@ -62,7 +64,7 @@ export function ClientSheet({ clientId, onClose, onChanged }: { clientId: string
       focusField={false}
       title={
         <span className="flex items-center gap-2">
-          <UserRound className="size-5 text-muted" aria-hidden /> {data?.client.name ?? "Cliente"}
+          <UserRound className="size-5 text-muted" aria-hidden /> {data ? `${data.client.name} ${clientCode(data.client.number)}` : "Cliente"}
         </span>
       }
       footer={
@@ -141,7 +143,7 @@ export function ClientSheet({ clientId, onClose, onChanged }: { clientId: string
       )}
 
       {sheet === "receive" && data && <ReceiveSheet client={data.client} balanceCents={data.balanceCents} onClose={() => setSheet(null)} onSaved={changed} />}
-      {sheet === "entry" && data && <EntrySheet clientName={data.client.name} onClose={() => setSheet(null)} onSaved={changed} />}
+      {sheet === "entry" && data && <EntrySheet initialClient={data.client} onClose={() => setSheet(null)} onSaved={changed} />}
       <ConfirmDialog
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
@@ -255,28 +257,26 @@ export function ReceiveSheet({ client, balanceCents, onClose, onSaved }: { clien
 
 /**
  * "Anotar fiado": a debt written straight in the book (an old fiado, a
- * product, money lent), not from an appointment. A new name creates the client.
+ * product, money lent), not from an appointment.
  */
-export function EntrySheet({ clientName: initialName = "", onClose, onSaved }: { clientName?: string; onClose: () => void; onSaved: (clientId: string) => void }) {
+export function EntrySheet({ initialClient, onClose, onSaved }: { initialClient?: ClientIdentity; onClose: () => void; onSaved: (clientId: string) => void }) {
   const toast = useToast();
-  const clients = useApi<ClientList>(initialName ? null : "/clients");
-  const listId = useId();
-  const [name, setName] = useState(initialName);
+  const [client, setClient] = useState<ClientIdentity | null>(initialClient ?? null);
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
   const [date, setDate] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
-  const ready = name.trim().length > 0 && amount > 0;
+  const ready = client !== null && amount > 0;
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!ready) {
-      setErrors({ clientName: name.trim() ? undefined : "Quem está devendo?", amountCents: amount > 0 ? undefined : "Quanto ele deve?" });
+    if (!client || !ready) {
+      setErrors({ clientId: client ? undefined : "Quem está devendo?", amountCents: amount > 0 ? undefined : "Quanto ele deve?" });
       return;
     }
     setSaving(true);
-    const body: TabEntryRequest = { clientName: name.trim(), amountCents: amount, note: note.trim() || null };
+    const body: TabEntryRequest = { clientId: client.id, amountCents: amount, note: note.trim() || null };
     if (date) body.date = date;
     try {
       const saved = await api<TabClientPage>("/pimenta/entries", { method: "POST", body });
@@ -296,7 +296,7 @@ export function EntrySheet({ clientName: initialName = "", onClose, onSaved }: {
       open
       onClose={onClose}
       size="sm"
-      title={initialName ? `Anotar para ${initialName}` : "Anotar fiado"}
+      title={initialClient ? `Anotar para ${initialClient.name} ${clientCode(initialClient.number)}` : "Anotar fiado"}
       description="Para o que não veio de um atendimento: fiado antigo, um produto, dinheiro emprestado."
       footer={
         <Button type="submit" form="entry-form" size="lg" loading={saving} disabled={!ready} className="w-full justify-center">
@@ -305,20 +305,7 @@ export function EntrySheet({ clientName: initialName = "", onClose, onSaved }: {
       }
     >
       <form id="entry-form" onSubmit={save} noValidate className="flex flex-col gap-4">
-        {!initialName && (
-          <Field label="Cliente" error={errors.clientName}>
-            {(a11y) => (
-              <>
-                <Input {...a11y} value={name} onChange={(e) => setName(e.target.value)} list={listId} maxLength={60} autoComplete="off" placeholder="Quem está devendo" />
-                <datalist id={listId}>
-                  {(clients.data ?? []).map((c) => (
-                    <option key={c.id} value={c.name} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
-        )}
+        {!initialClient && <ClientPicker value={client} onChange={setClient} error={errors.clientId} />}
         <Field label="Quanto deve" error={errors.amountCents}>
           {(a11y) => <MoneyInput {...a11y} value={amount} onChange={setAmount} className="w-40" />}
         </Field>

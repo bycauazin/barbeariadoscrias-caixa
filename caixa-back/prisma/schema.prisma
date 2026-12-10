@@ -325,6 +325,7 @@ enum PaymentMethod {
 /// appointment. SQL: name unique per barber (case-insensitive).
 model Client {
   id        String   @id @default(uuid(7)) @db.Uuid
+  number    Int      @unique @default(autoincrement())
   shopId    String   @map("shop_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   name      String

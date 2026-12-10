@@ -4,6 +4,8 @@ Interface da Barbearia dos Crias: React 19, Vite, React Router 7 e Tailwind 4, e
 `noUncheckedIndexedAccess` ([tsconfig.json](tsconfig.json)). [src](src/README.md) mapeia as telas,
 os componentes e os temas.
 
+O cadastro de clientes e a seleção por nome ou código estão em [src/features/clients](src/features/clients/README.md).
+
 ```bash
 npm install
 npm run dev      # http://localhost:5175 (encaminha /api para o caixa-back na 3335)

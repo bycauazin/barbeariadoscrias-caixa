@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { HelpTip } from "@/components/ui/Help";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { NoShop } from "@/features/shop/NoShop";
+import { clientCode } from "@/features/clients/client-identity";
 import { formatBRL } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
 import type { TabClientRow, TabOverview } from "@/types/api";
@@ -96,7 +97,7 @@ export function PimentaPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-[580]">{c.name}</span>
                     <span className="block truncate text-[13px] text-muted">
-                      {sinceText(c)}
+                      {clientCode(c.number)} · {sinceText(c)}
                       {c.paidCents > 0 && ` · já pagou ${formatBRL(c.paidCents)}`}
                     </span>
                   </span>

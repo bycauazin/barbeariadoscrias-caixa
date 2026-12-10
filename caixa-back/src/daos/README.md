@@ -19,6 +19,7 @@ Camada de acesso a dados (Prisma). **Toda** leitura e escrita no banco passa por
 | DAO | Tabela |
 | --- | --- |
 | `ShopDao` | a barbearia (pelo escopo); criar/excluir só na aprovação, na exclusão do último sócio e na demo |
+| [`ClientDao`](ClientDao.ts) | cadastro individual, código automático e busca por nome para chamadas compatíveis com a API anterior |
 | `ShopMemberDao` | sócios (vínculo ativo do usuário, lista só com nome) |
 | `ShopInviteDao` | convites (claim condicional decide quem usou) |
 | `HistoryDao` | Histórico: `listMine`, `listShop` (com filtro do mural), `listMineActive` (desfazer do bot), `findVisible` |
